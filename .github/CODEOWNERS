@@ -1,8 +1,4 @@
 # Code owners are requested for review automatically on every pull request.
 # With "Require review from Code Owners" in the branch ruleset, their approval is required to merge.
 
-# Every file needs a maintainer's review
-*            @MyGrindLab/maintainers
-
-# CI, workflows and this file need an admin's review
-/.github/    @MyGrindLab/admins
+*    @eeeelya
