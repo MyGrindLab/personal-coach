@@ -1,0 +1,7 @@
+[
+  {"trainingMethod": "HR_RESERVE", "sport": "DEFAULT", "restingHeartRateUsed": 48,
+   "lactateThresholdHeartRateUsed": 168, "maxHeartRateUsed": 190,
+   "zone1Floor": 119, "zone2Floor": 133, "zone3Floor": 147, "zone4Floor": 161, "zone5Floor": 176},
+  {"trainingMethod": "HR_MAX", "sport": "CYCLING", "maxHeartRateUsed": 185,
+   "zone1Floor": 93, "zone2Floor": 111, "zone3Floor": 130, "zone4Floor": 148, "zone5Floor": 167}
+]

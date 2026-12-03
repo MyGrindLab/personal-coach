@@ -1,0 +1,12 @@
+{
+  "key_invalid": "Garmin rejected your Personal API key (it may have expired or been revoked). Syncing is paused until you add a new key in the app.",
+  "open_connect": "Update the Garmin key",
+  "import_done": "Import finished: {created} new activities, {duplicates} already known, {failed} files could not be read.",
+  "import_failed": {
+    "unsupported": "I can't import this file. Send a .fit, .gpx, .tcx, .zip, or the Garmin Connect activities CSV.",
+    "corrupt": "This file looks damaged and couldn't be imported.",
+    "too_large": "This archive is too large or suspicious to unpack safely, so it wasn't imported.",
+    "missing": "The uploaded file was not found. Please upload it again.",
+    "other": "The import failed. Please try again later."
+  }
+}

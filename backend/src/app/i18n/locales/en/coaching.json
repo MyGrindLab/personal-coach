@@ -1,0 +1,91 @@
+{
+  "failure": {
+    "no_key": "Connect your OpenAI key in the app to get coach replies.",
+    "quota": "Your OpenAI key is out of quota. Top up billing or set another key in the app.",
+    "unavailable": "The coach is temporarily unavailable. Try again in a few minutes.",
+    "refusal": "I couldn't produce an answer to that. Try rephrasing."
+  },
+  "checkin_saved": "Check-in saved.",
+  "no_session_today": "No session planned today.",
+  "review_fallback": "Workout recorded: {summary}.",
+  "weekly_stats": "Week: {done}/{planned} sessions done, {minutes} min, {km} km, load {load}.",
+  "doc_unsupported": "I can't read this file. Send a PDF, a photo (PNG/JPG), or a text file.",
+  "doc_failed": "I couldn't process the document. Try again or send a clearer photo.",
+  "doc_empty": "I found no readable text in the document.",
+  "doc_done": "Document “{filename}” processed.\n{summary}",
+  "doc_red_flag": "The document mentions symptoms that need a doctor's check before training. I paused training (a “no training” constraint). Turn it off in the app → Profile → Health once a doctor clears you.",
+  "doc_red_flag_constraint": "Red-flag symptoms in “{filename}”: doctor's clearance needed",
+  "constraints_added": "Health constraints applied (edit in the app → Profile → Health):",
+  "replaced_why": "Replaced by the safety filter: {reasons}.",
+  "rest_title": "Rest",
+  "mobility_title": "Easy mobility",
+  "mobility_description": "Slow, pain-free range of motion",
+  "mobility": {
+    "cat_cow": "Cat-cow",
+    "hip_flexor_stretch": "Hip flexor stretch",
+    "thoracic_rotation": "Thoracic rotation"
+  },
+  "violation": {
+    "hold": "training is on hold",
+    "no_training": "training is not allowed right now",
+    "day": "{value} is not one of your available days",
+    "zone": "intensity {value} is above HR zone {limit}",
+    "rpe": "RPE {value} is above {limit}",
+    "duration": "{value} min is longer than {limit} min",
+    "impact_sport": "{value} is an impact sport",
+    "tag": "{value} is {limit}",
+    "exercise": "{value} is excluded"
+  },
+  "render": {
+    "zone": "zone {zone}",
+    "pace": "pace {low}–{high}/km",
+    "rpe": "RPE {rpe}",
+    "seconds": "{s} s",
+    "rest": "rest {s} s",
+    "rest_day": "Rest day",
+    "minutes": "{n} min",
+    "why": "Why: {why}",
+    "how_to": "How to: {name}",
+    "km": "{km} km",
+    "phases": "Phases:",
+    "first_week": "Week 1 — {focus}:",
+    "block": {
+      "warmup": "Warm-up",
+      "main": "Main",
+      "cooldown": "Cool-down"
+    }
+  },
+  "explain": {
+    "how_to": "How to:",
+    "sets_reps": "Sets × reps: {value}",
+    "cues": "Cues:",
+    "mistakes": "Common mistakes:",
+    "easier": "Easier: {value}",
+    "harder": "Harder: {value}"
+  },
+  "goal": {
+    "parsed": "Goal: {target}",
+    "realistic": "Realistic. {reason}",
+    "unrealistic": "Not realistic as stated. {reason}",
+    "proposal": "Proposed instead: {proposal}"
+  },
+  "readiness": {
+    "unknown": "Readiness: not enough data.",
+    "score": "Readiness {score}/100 — {label}",
+    "label": {
+      "high": "high",
+      "moderate": "moderate",
+      "low": "low",
+      "unknown": "unknown"
+    },
+    "factor": {
+      "hrv": "HRV {value}",
+      "sleep_h": "sleep {value} h",
+      "sleep_score": "sleep score {value}",
+      "body_battery": "Body Battery {value}",
+      "resting_hr": "resting HR {value}",
+      "checkin": "check-in {value}/100",
+      "pain": "pain: {value}"
+    }
+  }
+}

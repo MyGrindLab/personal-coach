@@ -1,0 +1,8 @@
+{
+  "welcome": "Hi, {name}. I'm your training coach: I use how you feel, your Garmin data, and your medical documents to tell you what to do each day.",
+  "choose_language": "Choose a language:",
+  "disclaimer": "I'm not a doctor. My advice doesn't replace a medical examination. If something hurts or feels wrong, stop training and see a doctor.",
+  "disclaimer_ack": "I understand",
+  "invalid_answer": "I couldn't read that. {hint}",
+  "skipped": "Skipped."
+}

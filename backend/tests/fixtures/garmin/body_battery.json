@@ -1,0 +1,6 @@
+[
+  {"date": "2026-11-29", "charged": 60, "drained": 55,
+   "bodyBatteryValuesArray": [[1764370800000, 30], [1764400000000, 88], [1764440000000, 22]]},
+  {"date": "2026-11-30", "charged": 70, "drained": 20,
+   "bodyBatteryValuesArray": [[1764457200000, "MEASURED", 25, 1.0], [1764490000000, "MEASURED", 92, 1.0]]}
+]

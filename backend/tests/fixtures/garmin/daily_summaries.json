@@ -1,0 +1,7 @@
+{
+  "data": [
+    {"calendarDate": "2026-11-29", "movement": {"steps": 10234}, "heartRate": {"restingValue": 50},
+     "stress": {"averageLevel": 31}},
+    {"calendarDate": "2026-11-30", "movement": {"steps": 4321}, "heartRate": {"restingValue": 47}}
+  ]
+}

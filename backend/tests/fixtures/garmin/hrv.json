@@ -1,0 +1,9 @@
+{
+  "hrvSummary": {
+    "calendarDate": "2026-11-30",
+    "weeklyAvg": 58,
+    "lastNightAvg": 63,
+    "status": "BALANCED"
+  },
+  "hrvReadings": [{"hrvValue": 60, "readingTimeGMT": "2026-11-30T01:00:00.0"}]
+}
