@@ -26,12 +26,19 @@ x-host-user: &host-user
   # mounts (migrations, lockfiles) are owned by you. The Makefile exports these.
   user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
 
+# One backend image, four roles. Only `migrate` builds it: compose stamps every
+# build with its service name as a label, so letting api/bot/worker build too
+# would give each a different image ID for the same tag and leave a dangling
+# ~400 MB image every time a different service triggers the build. api/bot/worker
+# depend on migrate, so `up <any of them>` still builds first.
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: ../infrastructure/backend/Dockerfile
+  target: dev
+
 x-backend: &backend
-  build:
-    context: ./backend
-    dockerfile: ../infrastructure/backend/Dockerfile
-    target: dev
   image: personal-coach-backend:dev
+  pull_policy: never   # local image only (built via migrate); never try a registry
   <<: *host-user
   env_file:
     - path: ./.env
@@ -65,6 +72,8 @@ services:
 
   migrate:
     <<: *backend
+    build: *backend-build
+    pull_policy: missing
     command: ["alembic", "upgrade", "head"]
     restart: "no"
     depends_on:
@@ -111,6 +120,8 @@ services:
     <<: *host-user
     environment:
       API_PROXY_TARGET: http://api:8000
+      # "true" = run the app on msw mocks with a fake Telegram session (no backend).
+      VITE_USE_MOCKS: ${VITE_USE_MOCKS:-false}
     volumes:
       - ./frontend:/app
       # Keep the image's node_modules (Linux binaries) instead of the host's.

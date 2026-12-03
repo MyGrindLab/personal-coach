@@ -3,11 +3,8 @@
 # Code is baked into the images, no source mounts, images run as their non-root
 # user, long-running services restart on failure. Needs a filled-in .env.
 
+# Only migrate builds the backend image (same reason as in the base file).
 x-backend-prod: &backend-prod
-  build:
-    context: ./backend
-    dockerfile: ../infrastructure/backend/Dockerfile
-    target: prod
   image: personal-coach-backend:prod
   user: "10001:10001"   # the image's `app` user (overrides the dev host-uid)
   volumes: !override
@@ -16,6 +13,10 @@ x-backend-prod: &backend-prod
 services:
   migrate:
     <<: *backend-prod
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/backend/Dockerfile
+      target: prod
 
   api:
     <<: *backend-prod

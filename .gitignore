@@ -4,3 +4,9 @@
 .env
 !.env.example
 .env.claude
+
+# Build/dependency artifacts (all produced inside containers; never committed)
+node_modules/
+dist/
+__pycache__/
+.venv/
