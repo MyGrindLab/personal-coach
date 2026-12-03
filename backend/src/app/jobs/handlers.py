@@ -64,7 +64,11 @@ class JobSpec:
 REGISTRY: dict[str, JobSpec] = {}
 
 # Modules whose import registers handlers. Append yours (T8: scheduled flows).
-HANDLER_MODULES: list[str] = ["app.jobs.garmin_jobs", "app.coach.jobs"]
+HANDLER_MODULES: list[str] = [
+    "app.jobs.garmin_jobs",
+    "app.coach.jobs",
+    "app.jobs.onboarding_jobs",
+]
 
 
 def register(

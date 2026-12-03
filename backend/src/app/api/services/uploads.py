@@ -13,11 +13,10 @@ The handler owns the file afterwards and deletes it after parsing (design H5).
 from __future__ import annotations
 
 import hashlib
-import re
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import anyio
 from fastapi import Request
@@ -32,6 +31,12 @@ from app.config import get_settings
 from app.db.models import JobKind, User
 from app.jobs import queue
 from app.logging import get_logger
+from app.uploads import (  # re-exported: existing imports use this module
+    MIME_BY_EXTENSION,
+    UploadKindName,
+    safe_filename,
+    upload_kind,
+)
 
 if TYPE_CHECKING:
     from python_multipart.multipart import MultipartCallbacks
@@ -39,46 +44,9 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 FILE_FIELD = "file"
-ACTIVITY_EXTENSIONS = frozenset({".fit", ".gpx", ".tcx", ".csv", ".zip"})
-DOCUMENT_EXTENSIONS = frozenset({".pdf", ".png", ".jpg", ".jpeg", ".txt"})
-MIME_BY_EXTENSION = {
-    ".fit": "application/vnd.ant.fit",
-    ".gpx": "application/gpx+xml",
-    ".tcx": "application/vnd.garmin.tcx+xml",
-    ".csv": "text/csv",
-    ".zip": "application/zip",
-    ".pdf": "application/pdf",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".txt": "text/plain",
-}
 # Multipart framing (boundaries, part headers, small extra fields) on top of the file.
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 _MAX_OTHER_PART_BYTES = 16 * 1024
-_FILENAME_MAX_LEN = 255
-_UNSAFE_CHARS = re.compile(r"[\x00-\x1f\x7f/\\]")
-
-UploadKindName = Literal["activity_import", "document"]
-
-
-def upload_kind(extension: str) -> UploadKindName | None:
-    if extension in ACTIVITY_EXTENSIONS:
-        return "activity_import"
-    if extension in DOCUMENT_EXTENSIONS:
-        return "document"
-    return None
-
-
-def safe_filename(raw: str) -> str:
-    """Basename only, no control characters or separators, at most 255 chars."""
-    name = PurePath(raw.replace("\\", "/")).name
-    name = _UNSAFE_CHARS.sub("_", name).strip() or "upload"
-    if len(name) > _FILENAME_MAX_LEN:
-        stem, dot, ext = name.rpartition(".")
-        keep = _FILENAME_MAX_LEN - len(ext) - 1
-        name = f"{stem[:keep]}.{ext}" if dot and keep > 0 else name[:_FILENAME_MAX_LEN]
-    return name
 
 
 def too_large() -> ApiError:
