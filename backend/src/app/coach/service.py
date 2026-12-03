@@ -441,9 +441,29 @@ async def generate_plan(
     )
 
 
+def _week_gap(
+    body: Plan, rows: Sequence[PlanSession], week_start: dt.date, end: dt.date
+) -> list[dt.date]:
+    """Days of week_start..end the active plan doesn't cover yet.
+
+    Covered: a plan week already starts on week_start (the plan detailed this week, or an
+    earlier weekly run filled it), a day on or before the plan's last detailed session
+    (inside the plan's own window an empty day is a rest day), or a day that already has a
+    session row (done/skipped history included).
+    """
+    if any(week.start_date == week_start for week in body.weeks):
+        return []
+    horizon = max((s.date for s in body.sessions()), default=None)
+    taken = {row.date for row in rows}
+    days = (week_start + dt.timedelta(days=n) for n in range((end - week_start).days + 1))
+    return [d for d in days if (horizon is None or d > horizon) and d not in taken]
+
+
 async def plan_next_week(session: AsyncSession, user: User, *, week_start: dt.date) -> WeekOutcome:
-    """Weekly job: generate + validate the sessions for week_start..+6 and add them to the
-    active plan. Idempotent (no-op if that week already has sessions). No LLM call on hold.
+    """Weekly job: generate + validate sessions for the days of week_start..+6 the active
+    plan doesn't cover yet (see `_week_gap`; a plan accepted mid-week leaves the tail of the
+    following week empty) and add them to the plan. Existing sessions are never touched.
+    Idempotent (no-op once the week is covered). No LLM call on hold.
     """
     if user.training_hold:
         return WeekOutcome(status=Status.HOLD)
@@ -451,11 +471,13 @@ async def plan_next_week(session: AsyncSession, user: User, *, week_start: dt.da
     if plan is None:
         return WeekOutcome(status=Status.OK)
     end = week_start + dt.timedelta(days=6)
-    if await plans_service.sessions_between(session, user.id, week_start, end):
+    body = Plan.model_validate(plan.body)
+    rows = await plans_service.sessions_between(session, user.id, week_start, end)
+    gap = _week_gap(body, rows, week_start, end)
+    if not gap:
         return WeekOutcome(status=Status.OK)
     lang = _lang(user)
     rules = await constraints_domain.load_rules(session, user)
-    body = Plan.model_validate(plan.body)
     index = max((w.index for w in body.weeks), default=0) + 1
     try:
         llm = await llm_factory.for_user(session, user.id)
@@ -463,11 +485,12 @@ async def plan_next_week(session: AsyncSession, user: User, *, week_start: dt.da
         outline = "Plan outline: " + "; ".join(
             f"{p.name} ({p.weeks} wk): {p.focus}" for p in body.phases
         )
+        task = prompts.week_task(gap[0], end, index)
+        if len(gap) < (end - gap[0]).days + 1:
+            task += "\nOnly these dates are free: " + ", ".join(d.isoformat() for d in gap) + "."
         week = await _structured_enforced(
             llm,
-            bundle.messages(
-                _system(user), f"{prompts.week_task(week_start, end, index)}\n{outline}"
-            ),
+            bundle.messages(_system(user), f"{task}\n{outline}"),
             PlanWeek,
             Purpose.PLAN_GENERATE,
             lambda w: w.sessions,
@@ -477,12 +500,21 @@ async def plan_next_week(session: AsyncSession, user: User, *, week_start: dt.da
         return WeekOutcome(
             status=Status.DEGRADED, degraded_reason=await _failure(session, user, exc)
         )
-    in_window = [s for s in week.sessions if week_start <= s.date <= end]
-    sessions, replaced = enforce_sessions(in_window, rules, lang)
+    free = set(gap)
+    in_gap = [s for s in week.sessions if s.date in free]
+    sessions, replaced = enforce_sessions(in_gap, rules, lang)
     week = week.model_copy(update={"index": index, "start_date": week_start, "sessions": sessions})
     plan.body = body.model_copy(update={"weeks": [*body.weeks, week]}).to_payload()
-    rows = await plans_service.add_sessions(session, plan, sessions)
-    return WeekOutcome(status=Status.OK, sessions=rows, replaced=replaced)
+    added = await plans_service.add_sessions(session, plan, sessions)
+    log.info(
+        "coach.week_planned",
+        user_id=user.id,
+        week_start=week_start.isoformat(),
+        gap_days=len(gap),
+        sessions=len(added),
+        replaced=replaced,
+    )
+    return WeekOutcome(status=Status.OK, sessions=added, replaced=replaced)
 
 
 # --- daily flow ---------------------------------------------------------------------

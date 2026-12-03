@@ -222,9 +222,13 @@ async def handle_key_expiry(ctx: JobContext, session: AsyncSession, job: Job) ->
         expires = dt.date.fromisoformat(expires_raw)
     except ValueError as exc:
         raise JobPermanentError("invalid expires") from exc
+    credential = await session.get(Credential, (user.id, Provider.GARMIN))
+    today = notif.local_now(user, ctx.now()).date()
+    if credential is not None and notif.expire_if_past(credential, today):
+        await session.flush()
+        log.info("key_expiry.marked_expired", user_id=user.id)
     if _skip(ctx, user, "key_expiry"):
         return
-    credential = await session.get(Credential, (user.id, Provider.GARMIN))
     if (
         credential is None
         or credential.status is CredentialStatus.INVALID
@@ -235,7 +239,6 @@ async def handle_key_expiry(ctx: JobContext, session: AsyncSession, job: Job) ->
     if not await notif.claim(session, user.id, notif.NotificationKind.KEY_EXPIRY, key):
         return
     lang = str(user.language)
-    today = notif.local_now(user, ctx.now()).date()
     button = notif.connect_button(lang)
     await _deliver(
         ctx,

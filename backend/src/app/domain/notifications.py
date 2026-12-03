@@ -118,6 +118,20 @@ def garmin_key_expiry(credential: Credential) -> dt.date | None:
         return None
 
 
+def expire_if_past(credential: Credential, today: dt.date) -> bool:
+    """Mark a `valid` Garmin key whose `key_expires_at` is before `today` (the user's local
+    date) as `expired`. True if the status changed; the caller flushes. On the expiry day
+    itself the key still works, so it stays `valid` (matches `api.services.me.garmin_status`).
+    """
+    if credential.status is not CredentialStatus.VALID:
+        return False
+    expires = garmin_key_expiry(credential)
+    if expires is None or expires >= today:
+        return False
+    credential.status = CredentialStatus.EXPIRED
+    return True
+
+
 def expiry_threshold(days_left: int) -> int | None:
     """The tightest warning threshold `days_left` has reached (expired keys → 0)."""
     reached = [n for n in EXPIRY_THRESHOLDS if days_left <= n]

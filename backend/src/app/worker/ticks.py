@@ -45,9 +45,29 @@ class Tick:
     run: TickFn
 
 
+async def _expire_garmin_keys(session: AsyncSession, now: datetime) -> None:
+    rows = await session.execute(
+        select(Credential, User)
+        .join(User, User.id == Credential.user_id)
+        .where(
+            Credential.provider == Provider.GARMIN,
+            Credential.status == CredentialStatus.VALID,
+        )
+    )
+    expired = 0
+    for credential, user in rows.tuples().all():
+        if notifications.expire_if_past(credential, notifications.local_now(user, now).date()):
+            log.info("garmin.key_expired", user_id=user.id)
+            expired += 1
+    if expired:
+        await session.flush()
+
+
 async def sync_tick(session: AsyncSession, now: datetime) -> int:
     """Enqueue `garmin_sync` for users with a valid Garmin key whose last sync is older
-    than GARMIN_SYNC_INTERVAL_MIN. A queued/running sync for the user is reused."""
+    than GARMIN_SYNC_INTERVAL_MIN. A queued/running sync for the user is reused.
+    Keys past their `key_expires_at` are marked `expired` first and not synced."""
+    await _expire_garmin_keys(session, now)
     cutoff = now - timedelta(minutes=get_settings().garmin_sync_interval_min)
     user_ids = await session.scalars(
         select(Credential.user_id)
