@@ -3,3 +3,6 @@ node_modules
 package-lock.json
 public/mockServiceWorker.js
 CLAUDE.md
+e2e/node_modules
+e2e/test-results
+e2e/playwright-report

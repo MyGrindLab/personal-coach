@@ -24,5 +24,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
+    // e2e/ is a separate Playwright package (own package.json + tsconfig); `make e2e` runs it.
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 });

@@ -2,3 +2,5 @@ node_modules
 dist
 *.local
 coverage
+e2e/test-results
+e2e/playwright-report
