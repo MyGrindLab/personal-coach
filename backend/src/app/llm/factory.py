@@ -19,6 +19,7 @@ from app.config import get_settings
 from app.db.models import Credential, CredentialStatus, Provider
 from app.llm.base import LLMClient, LLMNotConfigured
 from app.llm.fake import FakeLLM
+from app.logging import register_secret
 
 LLMBuilder = Callable[[str, str], LLMClient]
 """(api_key, model) -> client"""
@@ -55,6 +56,7 @@ def resolve_model(model: str | None) -> str:
 
 def build(api_key: str, model: str | None = None) -> LLMClient:
     """A client for an explicit key, e.g. to validate a key before storing it."""
+    register_secret(api_key)
     if _builder is not None:
         return _builder(api_key, resolve_model(model))
     if get_settings().is_e2e:

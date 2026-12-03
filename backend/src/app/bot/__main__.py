@@ -27,7 +27,7 @@ async def _idle() -> None:
 
 async def main() -> None:
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, secrets=settings.logged_secrets)
     if not settings.bot_enabled or settings.is_e2e:
         log.warning("bot.idle", bot_enabled=settings.bot_enabled, app_env=settings.app_env)
         await _idle()

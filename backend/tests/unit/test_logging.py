@@ -7,7 +7,14 @@ from collections.abc import Iterator
 import pytest
 import structlog
 
-from app.logging import REDACTED, configure_logging, get_logger, redact_processor
+from app.logging import (
+    REDACTED,
+    configure_logging,
+    get_logger,
+    redact_processor,
+    register_secret,
+    scrub,
+)
 
 
 def test_redacts_secret_and_content_keys_recursively() -> None:
@@ -49,3 +56,70 @@ def test_json_output_never_contains_secret(capsys: pytest.CaptureFixture[str]) -
     assert record["event"] == "garmin.exchange"
     assert record["api_key"] == REDACTED
     assert "SUPERSECRET" not in line
+
+
+BOT_TOKEN = "123456789:AAHfY3kq_ZxW-abcdefghijklmnopqrstuv"
+JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("Incorrect API key provided: sk-proj-SECRETSECRET-abcd1234", "sk-proj-SECRETSECRET"),
+        ("bad key sk-abcdefghijklmnopqrstuvwx", "sk-abcdefghijklmnopqrstuvwx"),
+        (f"Authorization: Bearer {JWT}", JWT),
+        (f"token expired: {JWT}", JWT),
+        ("Authorization: Bearer opaque-garmin-token-123", "opaque-garmin-token-123"),
+        (f"POST https://api.telegram.org/bot{BOT_TOKEN}/getMe failed", BOT_TOKEN),
+        (f"token {BOT_TOKEN} rejected", BOT_TOKEN),
+        ("Authorization: tma query_id=AAH&user=%7B%22id%22%3A1%7D&hash=abc", "query_id=AAH"),
+        ("initData query_id=AAHx&auth_date=1&hash=0f9e8d7c6b5a49382716", "0f9e8d7c6b5a4938"),
+        ("user=%7B%22id%22%3A42%2C%22first_name%22%3A%22Ann%22%7D&auth_date=1", "first_name"),
+        ("api_key=garmin-abcdef123456 rejected", "garmin-abcdef123456"),
+        ('{"api_key": "garmin-abcdef123456"}', "garmin-abcdef123456"),
+    ],
+)
+def test_scrub_removes_secret_patterns(text: str, secret: str) -> None:
+    out = scrub(text)
+    assert secret not in out
+    assert REDACTED in out
+
+
+def test_scrub_keeps_ordinary_text() -> None:
+    text = "plan.generated user_id=42 at 12:30:00 duration=45 sk-short"
+    assert scrub(text) == text
+
+
+def test_scrub_removes_registered_values() -> None:
+    register_secret("garmin-opaque-KEY-777", "short", None)
+    assert scrub("exchange failed for garmin-opaque-KEY-777") == f"exchange failed for {REDACTED}"
+    assert scrub("short") == "short"  # too short to register
+
+
+@pytest.mark.usefixtures("_restore_logging")
+def test_traceback_and_event_are_scrubbed(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging("INFO", secrets=[BOT_TOKEN])
+    log = get_logger("test")
+    try:
+        raise RuntimeError(f"provider said: sk-proj-SECRETSECRET-abcd1234 / {JWT}")
+    except RuntimeError:
+        log.exception("api.unhandled_error")
+    log.error(f"bot {BOT_TOKEN} failed", exc_info=ValueError(BOT_TOKEN))
+    out = capsys.readouterr().out
+    assert "api.unhandled_error" in out
+    assert "RuntimeError" in out  # the traceback is still useful
+    for secret in ("SECRETSECRET", JWT, BOT_TOKEN, "AAHfY3kq"):
+        assert secret not in out
+
+
+@pytest.mark.usefixtures("_restore_logging")
+def test_stdlib_tracebacks_are_scrubbed(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging("INFO")
+    try:
+        raise RuntimeError("Incorrect API key: sk-proj-SECRETSECRET-abcd1234")
+    except RuntimeError:
+        logging.getLogger("uvicorn.error").exception("Exception in %s", "ASGI application")
+    out = capsys.readouterr().out
+    assert "Exception in ASGI application" in out
+    assert "RuntimeError" in out
+    assert "SECRETSECRET" not in out

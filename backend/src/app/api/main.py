@@ -54,7 +54,8 @@ async def _healthz() -> JSONResponse:
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    configure_logging(get_settings().log_level)
+    settings = get_settings()
+    configure_logging(settings.log_level, secrets=settings.logged_secrets)
     yield
     await dispose_engine()
 

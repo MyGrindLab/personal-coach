@@ -15,6 +15,8 @@
   "doc_done": "Document “{filename}” processed.\n{summary}",
   "doc_red_flag": "The document mentions symptoms that need a doctor's check before training. I paused training (a “no training” constraint). Turn it off in the app → Profile → Health once a doctor clears you.",
   "doc_red_flag_constraint": "Red-flag symptoms in “{filename}”: doctor's clearance needed",
+  "doc_llm_red_flag": "The document mentions findings that need a doctor's check before training: {findings}. I paused training (a “no training” constraint). Please check with your doctor, then turn it off in the app → Profile → Health once they clear you.",
+  "doc_llm_red_flag_constraint": "Doctor's check needed per “{filename}”: {findings}",
   "constraints_added": "Health constraints applied (edit in the app → Profile → Health):",
   "replaced_why": "Replaced by the safety filter: {reasons}.",
   "rest_title": "Rest",

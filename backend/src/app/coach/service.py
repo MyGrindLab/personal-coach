@@ -940,6 +940,30 @@ async def process_document(
             red_flags=red_flags,
         )
     document.summary_enc = extract.summary
+    if not red_flags:
+        findings = _llm_findings(extract.red_flags)
+        if findings:
+            # The regex missed what the model found: same handling as a regex hit on a document
+            # (no_training constraint + safety event + notice; no hold). The event stores a
+            # rule id only; the findings live in the encrypted constraint description.
+            red_flags = (LLM_DOC_RED_FLAG,)
+            await safety.record_event(session, user.id, SafetySource.DOCUMENT, red_flags)
+            listed = "; ".join(findings)
+            row = await constraints_domain.add_no_training(
+                session,
+                user.id,
+                source=ConstraintSource.DOCUMENT,
+                description=t(
+                    "coaching.doc_llm_red_flag_constraint",
+                    lang,
+                    filename=document.filename,
+                    findings=listed,
+                ),
+                document_id=document.id,
+            )
+            if row is not None:
+                added.append(row)
+            lines.append(t("coaching.doc_llm_red_flag", lang, findings=listed))
     added += await constraints_domain.add_proposals(
         session,
         user.id,
@@ -964,6 +988,23 @@ async def process_document(
         constraints=added,
         red_flags=red_flags,
     )
+
+
+LLM_DOC_RED_FLAG = "llm_doc_flag"
+"""Safety-event rule id for red flags reported by `doc_extract` but missed by the regex guard."""
+
+_MAX_FINDINGS = 5
+_MAX_FINDING_LEN = 80
+
+
+def _llm_findings(raw: Sequence[str]) -> list[str]:
+    """Clean, de-duplicated, bounded list of the model's red-flag findings."""
+    findings: dict[str, str] = {}
+    for item in raw:
+        cleaned = " ".join(item.split())[:_MAX_FINDING_LEN].strip()
+        if cleaned:
+            findings.setdefault(cleaned.casefold(), cleaned)
+    return list(findings.values())[:_MAX_FINDINGS]
 
 
 class _NoLLM:

@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from app.config import get_settings
 from app.garmin.base import GarminAuthError, GarminClient, GarminUnavailable, TokenStore
 from app.garmin.fake import FakeGarmin
+from app.logging import register_secret
 
 GarminBuilder = Callable[[str, TokenStore | None], GarminClient]
 """(api_key, token_store) -> client"""
@@ -47,6 +48,7 @@ _builder: GarminBuilder | None = None
 
 
 def build(api_key: str, token_store: TokenStore | None = None) -> GarminClient:
+    register_secret(api_key)  # Garmin keys have no recognizable shape; scrub them verbatim
     if _builder is not None:
         return _builder(api_key, token_store)
     if get_settings().is_e2e:

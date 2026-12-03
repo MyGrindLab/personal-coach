@@ -38,7 +38,9 @@ class DocExtract(BaseModel):
     summary: str = Field(description="<= 600 chars, in the user's language, facts only")
     conditions: list[str]
     constraints: list[ConstraintProposal]
-    red_flags: list[str]
+    red_flags: list[str] = Field(
+        description="short findings that need a doctor before training, in the user's language"
+    )
 
 
 LLM_SCHEMAS: tuple[type[BaseModel], ...] = (

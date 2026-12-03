@@ -109,6 +109,11 @@ class Settings(BaseSettings):
         return [key.strip() for key in raw.split(",") if key.strip()]
 
     @property
+    def logged_secrets(self) -> list[str]:
+        """Process-wide secrets the log scrubber removes verbatim."""
+        return [self.telegram_bot_token.get_secret_value(), *self.encryption_key_list]
+
+    @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
 

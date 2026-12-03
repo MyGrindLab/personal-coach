@@ -20,6 +20,7 @@ from app.db.models import (
     OnboardingState,
     Profile,
     Provider,
+    SafetyEvent,
     User,
 )
 from app.domain.plans import service as plans_service
@@ -293,6 +294,19 @@ async def test_health_edit_reextracts_constraints(harness: BotHarness) -> None:
     job = await harness.db.scalar(select(Job).where(Job.kind == JobKind.CONSTRAINTS_EXTRACT))
     assert job is not None
     assert job.user_id == user.id
+
+
+async def test_red_flag_health_edit_does_not_enqueue_extraction(harness: BotHarness) -> None:
+    """The guard already recorded the event; a job would re-guard and write a second one."""
+    user = await make_user(harness.db)
+    await harness.press("pe:injuries")
+    await harness.send("I get chest pain when I run")
+    events = await harness.db.scalar(
+        select(func.count()).select_from(SafetyEvent).where(SafetyEvent.user_id == user.id)
+    )
+    assert events == 1
+    job = await harness.db.scalar(select(Job).where(Job.kind == JobKind.CONSTRAINTS_EXTRACT))
+    assert job is None
 
 
 async def test_profile_edit_cancel(harness: BotHarness) -> None:

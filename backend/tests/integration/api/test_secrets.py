@@ -164,11 +164,6 @@ async def test_logs_never_contain_keys_on_success_and_rejection(
         assert secret not in out
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG T10-1: logging.format_exc_info renders the traceback (with the exception "
-    "message) into the unredacted `exception` key. Remove this mark when fixed.",
-)
 @pytest.mark.usefixtures("_json_logs")
 async def test_unexpected_exception_traceback_does_not_leak_the_key(
     db: AsyncSession,

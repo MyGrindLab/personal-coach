@@ -98,7 +98,10 @@ def test_bot_callback_data_fits_the_telegram_limit() -> None:
         for node in ast.walk(tree):
             if isinstance(node, ast.keyword) and node.arg == "callback_data":
                 value = node.value
-                if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                    if len(value.value.encode()) > 64:
-                        too_long.append(f"{path.name}:{node.value.lineno}")
+                if (
+                    isinstance(value, ast.Constant)
+                    and isinstance(value.value, str)
+                    and len(value.value.encode()) > 64
+                ):
+                    too_long.append(f"{path.name}:{node.value.lineno}")
     assert too_long == []

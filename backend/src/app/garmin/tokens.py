@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Credential, Provider
 from app.garmin.base import GarminToken
+from app.logging import register_secret
 
 
 class CredentialTokenStore:
@@ -27,12 +28,14 @@ class CredentialTokenStore:
         expires_at = credential.bearer_expires_at
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=UTC)
+        register_secret(credential.bearer_enc)
         return GarminToken(bearer=credential.bearer_enc, expires_at=expires_at)
 
     async def save(self, token: GarminToken) -> None:
         credential = await self._credential()
         if credential is None:
             return
+        register_secret(token.bearer)
         credential.bearer_enc = token.bearer
         credential.bearer_expires_at = token.expires_at
         await self._session.flush()

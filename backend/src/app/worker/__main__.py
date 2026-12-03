@@ -27,7 +27,7 @@ log = get_logger("app.worker")
 
 async def main() -> None:
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, secrets=settings.logged_secrets)
     stop = install_shutdown_event()
     async with get_engine().connect() as conn:
         await conn.execute(text("SELECT 1"))

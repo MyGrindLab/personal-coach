@@ -462,7 +462,9 @@ async def _after_answer(
     if not editing:
         return replies + await _next_question(session, user, q)
     user.onboarding_step = None
-    if health_changed and await users_domain.openai_ready(session, user.id):
+    # A red flag already wrote its safety event and reply; extraction would only re-run the
+    # guard on the same text and record a second event.
+    if health_changed and not red_flags and await users_domain.openai_ready(session, user.id):
         await queue.enqueue_unique(
             session, JobKind.CONSTRAINTS_EXTRACT, user_id=user.id, payload={"source": "profile"}
         )
