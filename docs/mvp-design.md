@@ -9,7 +9,7 @@ contract between `backend-python`, `frontend-react`, `devops`, and `qa-tester`. 
 
 | # | Decision | Assumption used |
 |---|----------|-----------------|
-| H1 | OpenAI model id (must support Structured Outputs **and** image input). Cost is on each user's key. | `.env.example` ships `OPENAI_MODEL=<model-id>` as a placeholder; per-user override stored in `credentials.meta.model`. No default is guessed. |
+| H1 | OpenAI model id (must support Structured Outputs **and** image input). Cost is on each user's key. | `infrastructure/.env.example` ships `OPENAI_MODEL=<model-id>` as a placeholder; per-user override stored in `credentials.meta.model`. No default is guessed. |
 | H2 | Encryption scope at rest. | App-level Fernet for: API keys, Garmin bearer tokens, check-in text, chat messages, document text/summaries, free-text profile health fields, constraint descriptions. Numeric Garmin metrics/activities stay plaintext (queryable for charts); disk encryption is a deployment concern. |
 | H3 | Health constraints extracted from documents/answers: apply immediately or after user confirmation? | **Apply immediately** (conservative = safer); user can deactivate one via `/profile` → Health or the Mini App. |
 | H4 | Exercise-explanation cache shared across users (generic content, generated with the key of whoever asks first). | Shared, keyed by `(exercise_key, language)`. |
@@ -258,14 +258,14 @@ Idempotency: the `sent_notifications` row is inserted in the same transaction th
 Files:
 - `infrastructure/docker-compose.yml`, with the `tunnel` service behind `profiles: [tunnel]`.
 - `infrastructure/backend/Dockerfile`: targets `dev` and `prod`, `uv sync --frozen`, non-root user, `src` mounted in dev.
-- `infrastructure/frontend/Dockerfile`: `dev` = node + Vite; `prod` = build → nginx with the `/api` proxy (`infrastructure/frontend/nginx.conf`).
+- `infrastructure/frontend/Dockerfile`: `dev` = node + Vite; `prod` = build → nginx with the `/api` proxy (`infrastructure/frontend/nginx.conf`). The `prod` stages are kept for later; `infrastructure/` currently covers local setup only (no prod overlay, no prod CI build).
 - `infrastructure/postgres/init.sql`: creates `coach_test`.
 
-Compose uses `env_file: { path: ../.env, required: false }` so `make check` works in CI without a `.env`. Test settings default to safe dummy values.
+Local config is `infrastructure/.env` (gitignored; `cp infrastructure/.env.example infrastructure/.env`). Compose uses `env_file: { path: ./infrastructure/.env, required: false }`, and the Makefile adds `--env-file infrastructure/.env` for `${...}` interpolation only when the file exists, so `make check` works in CI without it. Test settings default to safe dummy values.
 
-`.env.example` (repo root; every value is either a placeholder or a non-secret default):
+`infrastructure/.env.example` (every value is either a placeholder or a non-secret default):
 `TELEGRAM_BOT_TOKEN=<from BotFather>` `ADMIN_TELEGRAM_IDS=<comma-separated ids>` `ALLOWED_TELEGRAM_IDS=<comma-separated ids>` `MINI_APP_URL=<https://… tunnel url>`
-`ENCRYPTION_KEYS=<output of make gen-key>` `POSTGRES_USER=coach` `POSTGRES_PASSWORD=<…>` `POSTGRES_DB=coach` `DATABASE_URL=postgresql+asyncpg://coach:<…>@postgres:5432/coach`
+`ENCRYPTION_KEYS=<output of make gen-key>` `POSTGRES_USER=coach` `POSTGRES_PASSWORD=coach` (local default; applies only to a fresh volume) `POSTGRES_DB=coach` `DATABASE_URL=postgresql+asyncpg://coach:<…>@postgres:5432/coach`
 `OPENAI_MODEL=<model id with structured outputs + vision>` `GARMIN_API_BASE=https://personal.connectapi.garmin.com` `GARMIN_SYNC_INTERVAL_MIN=90`
 `INITDATA_MAX_AGE_S=86400` `MINI_APP_ORIGIN=<https://…>` `MAX_UPLOAD_MB=200` `UPLOAD_DIR=/data/uploads` `LOG_LEVEL=INFO` `CLOUDFLARED_TUNNEL_TOKEN=<optional, for a stable URL>`.
 
@@ -282,7 +282,7 @@ Makefile bodies. Variables: `COMPOSE := docker compose -f infrastructure/docker-
 - New targets: `migration M=<msg>` (alembic autogenerate), `lock-backend` (`uv lock` in a container), `lock-frontend` (regenerate `package-lock.json` in a container), `gen-key` (prints a Fernet key), `tunnel` (start the tunnel profile and print the URL from its logs), `e2e` (stack up with the E2E bot token).
 - `check` stays `lint test`. CI: `.github/workflows/ci.yml` runs `make check` on every PR.
 
-Dev HTTPS for the Mini App: `make tunnel` opens a cloudflared quick tunnel to `frontend:5173` (Vite `server.allowedHosts` includes `.trycloudflare.com`; `/api` is proxied, so there is one origin). Put the URL in `MINI_APP_URL` and `make restart`. The bot sets the chat menu button to `MINI_APP_URL` at startup, so no BotFather step is needed. Quick-tunnel URLs change on every run; a named tunnel (`CLOUDFLARED_TUNNEL_TOKEN`) gives a stable one. The bot uses long polling, so it needs no inbound webhook.
+Dev HTTPS for the Mini App: `make tunnel` opens a cloudflared quick tunnel to `frontend:5173` (Vite `server.allowedHosts` includes `.trycloudflare.com`; `/api` is proxied, so there is one origin). Put the URL in `MINI_APP_URL` in `infrastructure/.env` and run `make up`. The bot sets the chat menu button to `MINI_APP_URL` at startup, so no BotFather step is needed. Quick-tunnel URLs change on every run; a named tunnel (`CLOUDFLARED_TUNNEL_TOKEN`) gives a stable one. The bot uses long polling, so it needs no inbound webhook.
 
 ---
 
@@ -306,7 +306,7 @@ Parallel groups: **A** = {T1, T2, T3} → **B** = {T4, T5, T7} after T1 (and T2,
 Same-agent tasks within a group run as separate instances on disjoint files. Only T1 writes `alembic/versions/` unless a task says otherwise.
 
 - **T1 backend-python: scaffold + schema + seams.** Files: `backend/pyproject.toml`, `uv.lock` (via `make lock-backend`), `alembic*`, `src/app/{config,logging,crypto}.py`, `i18n/`, `db/`, `llm/{base,fake,factory}.py`, `garmin/{base,fake}.py`, `notify/*`, `jobs/queue.py`, `api/main.py` (/healthz), `bot/__main__.py` and `worker/__main__.py` stubs, `tests/conftest.py` (pytest-socket, test DB, fake factories), `backend/CLAUDE.md`. Done: all §3 tables in `0001_initial`; crypto round-trip + key-rotation tests; i18n parity test; backend half of `make check` green; `make up-backend` runs all three services healthy.
-- **T2 devops: infra + Makefile + CI.** Files: `infrastructure/**`, `Makefile`, `.env.example`, `.github/workflows/ci.yml`. Inputs: §1, §9; entrypoints `app.api.main:app`, `python -m app.bot`, `python -m app.worker`; `backend/alembic.ini`; frontend npm scripts `dev`, `build`, `test`, `lint`, `typecheck`. Done: every Makefile target has a body; `make check` runs with no `.env`; `make up` starts postgres/migrate/api/bot/worker/frontend; `make tunnel` prints an https URL; `make gen-key` works.
+- **T2 devops: infra + Makefile + CI.** Files: `infrastructure/**`, `Makefile`, `infrastructure/.env.example`, `.github/workflows/ci.yml`. Inputs: §1, §9; entrypoints `app.api.main:app`, `python -m app.bot`, `python -m app.worker`; `backend/alembic.ini`; frontend npm scripts `dev`, `build`, `test`, `lint`, `typecheck`. Done: every Makefile target has a body; `make check` runs with no `.env`; `make up` starts postgres/migrate/api/bot/worker/frontend; `make tunnel` prints an https URL; `make gen-key` works.
 - **T3 frontend-react: full Mini App UI on mocks.** Files: `frontend/**` (incl. `package.json`, lockfile generated in a container, `frontend/CLAUDE.md`). Inputs: §4 contract, §10. Done: all pages built against `msw` handlers that implement §4; vitest tests for API-client error parsing, Connect form validation, Settings save, charts rendering with nulls, and the non-Telegram fallback; lint + typecheck green.
 - **T4 backend-python: API.** Files: `src/app/api/**`. Done: initData validator with Telegram-spec test vectors (valid, bad hash, expired, not allowlisted, no user row); every §4 endpoint and error code; credential PUTs validated through the fakes; upload size/extension checks + job enqueue; integration tests on `coach_test`.
 - **T5 backend-python: Garmin + ingest + queue consumer.** Files: `src/app/garmin/{client,mapping,sync}.py`, `src/app/ingest/**`, `jobs/handlers.py` (sync/import/document-parse handlers), `worker/runner.py`, `tests/fixtures/**`. Done: respx tests for token caching, re-exchange on 401, invalid key, and 429 backoff; mapping from fixtures to `daily_metrics`/`activities`; fit/gpx/tcx/csv/zip parsers (incl. nested zips and the zip-bomb guard) with dedupe; job claim with SKIP LOCKED + retry tests.

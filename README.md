@@ -63,12 +63,16 @@ Frameworks, libraries and commands are chosen when each component is scaffolded,
 **Everything runs in Docker.** You don't need node or Python installed on your machine.
 
 ```
+cp infrastructure/.env.example infrastructure/.env   # once; fill in the <...>
 make help          # list the interface
 make up            # run the whole stack
-make check         # lint + test — the pre-PR gate, identical to CI
+make tunnel        # HTTPS URL for the Mini App (put it in infrastructure/.env, then make up)
+make check         # lint + test + frontend build — the pre-PR gate, identical to CI
 ```
 
-The Makefile is still a skeleton: `make help` lists the interface, and each unfilled target exits with a pointer. `devops` fills in the targets when `infrastructure/` is scaffolded.
+Local config lives in `infrastructure/.env` (gitignored; the template is `infrastructure/.env.example`). It is optional for `make check` and CI; `make up` needs at least the Telegram token, the allowlist, and `ENCRYPTION_KEYS` (`make gen-key`). Set `FRONTEND_PORT` there if 5173 is taken.
+
+`infrastructure/` is for local development only for now; production deployment is not set up yet (the Dockerfiles keep their `prod` stages for it).
 
 **First-time setup** (once per clone): run `/mcp` to authenticate Jira/Confluence, and optionally `/install-github-app` for the `@claude` GitHub Action. Then start with `/feature <first task>`.
 

@@ -10,6 +10,18 @@
 # the same value), and the Fernet key only protects synthetic E2E data.
 # The bot service is not started: a fake token cannot long-poll Telegram.
 
+x-e2e-env: &e2e-env
+  APP_ENV: e2e
+  DATABASE_URL: postgresql+asyncpg://coach:coach@postgres:5432/coach
+  UPLOAD_DIR: /data/uploads
+  TELEGRAM_BOT_TOKEN: ${E2E_BOT_TOKEN:?set by make e2e}
+  ALLOWED_TELEGRAM_IDS: ${E2E_TELEGRAM_ID:?set by make e2e}
+  ADMIN_TELEGRAM_IDS: ${E2E_TELEGRAM_ID:?set by make e2e}
+  ENCRYPTION_KEYS: ZTJlLW9ubHktZml4dHVyZS1ub3QtYS1zZWNyZXQtMDA=
+  MINI_APP_ORIGIN: http://localhost:${E2E_FRONTEND_PORT:-5174}
+  MINI_APP_URL: http://localhost:${E2E_FRONTEND_PORT:-5174}
+  LOG_LEVEL: INFO
+
 services:
   postgres:
     environment:
@@ -17,25 +29,23 @@ services:
       POSTGRES_PASSWORD: coach
       POSTGRES_DB: coach
 
-  migrate: &e2e-backend
+  # Each backend service spells out `env_file: !reset` / `environment: !override`:
+  # the tags don't survive a YAML merge key (`<<: *anchor`), so merging a whole
+  # service block would silently pull infrastructure/.env into the E2E stack.
+  migrate:
     env_file: !reset []
     environment: !override
-      APP_ENV: e2e
-      DATABASE_URL: postgresql+asyncpg://coach:coach@postgres:5432/coach
-      UPLOAD_DIR: /data/uploads
-      TELEGRAM_BOT_TOKEN: ${E2E_BOT_TOKEN:?set by make e2e}
-      ALLOWED_TELEGRAM_IDS: ${E2E_TELEGRAM_ID:?set by make e2e}
-      ADMIN_TELEGRAM_IDS: ${E2E_TELEGRAM_ID:?set by make e2e}
-      ENCRYPTION_KEYS: ZTJlLW9ubHktZml4dHVyZS1ub3QtYS1zZWNyZXQtMDA=
-      MINI_APP_ORIGIN: http://localhost:${E2E_FRONTEND_PORT:-5174}
-      MINI_APP_URL: http://localhost:${E2E_FRONTEND_PORT:-5174}
-      LOG_LEVEL: INFO
+      <<: *e2e-env
 
   api:
-    <<: *e2e-backend
+    env_file: !reset []
+    environment: !override
+      <<: *e2e-env
 
   worker:
-    <<: *e2e-backend
+    env_file: !reset []
+    environment: !override
+      <<: *e2e-env
 
   frontend:
     ports: !override

@@ -7,6 +7,7 @@
 #   dev  — all dependency groups (pytest, ruff, mypy, ...); backend/ is bind-mounted
 #          over /app by compose, so code changes apply without a rebuild.
 #   prod — runtime deps only, code baked in, non-root.
+#          Not used by compose/CI yet (local setup only); kept for the future prod deploy.
 #
 # The venv lives at /opt/venv (outside /app) so the dev bind mount never hides it.
 # The project itself is not installed into the venv: PYTHONPATH=/app/src makes

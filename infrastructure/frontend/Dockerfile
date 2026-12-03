@@ -8,6 +8,7 @@
 #          node_modules stays in the image (anonymous volume in compose).
 #   prod — `npm run build` → static files served by unprivileged nginx on :5173 (same as dev),
 #          with /api proxied to the backend (same origin, like the dev proxy).
+#          Not used by compose/CI yet (local setup only); kept for the future prod deploy.
 
 ARG NODE_IMAGE=node:22-bookworm-slim
 ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.28-alpine

@@ -5,9 +5,12 @@
 #   - Keep the target names: the agents, the skills, and CI depend on them.
 #   - `make check` is exactly the gate CI runs (.github/workflows/ci.yml).
 #   - Each component stays independently runnable (`up-frontend`, `up-backend`).
-#   - No .env is needed for `make check`; `make up` reads the optional root .env.
+#   - No .env is needed for `make check`; `make up` reads the optional
+#     infrastructure/.env (cp infrastructure/.env.example infrastructure/.env).
 #
-# Compose details live in infrastructure/ (base file + prod/e2e overlays).
+# Compose details live in infrastructure/ (base file + e2e overlay). Local setup
+# only for now: prod deployment is not wired up yet (the Dockerfiles keep their
+# `prod` stages and infrastructure/frontend/nginx.conf for when it is).
 
 SHELL := /bin/bash
 
@@ -15,9 +18,14 @@ SHELL := /bin/bash
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
+# Local config. Optional: when it's missing (CI, `make check`), compose falls
+# back to the defaults in the compose file. It feeds ${...} interpolation here
+# (--env-file) and the containers' environment (env_file: in the compose file).
+ENV_FILE     := infrastructure/.env
+ENV_FLAG     := $(if $(wildcard $(ENV_FILE)),--env-file $(ENV_FILE))
+
 COMPOSE_FILE_BASE := infrastructure/docker-compose.yml
-COMPOSE      := docker compose -f $(COMPOSE_FILE_BASE) --project-directory .
-COMPOSE_PROD := $(COMPOSE) -f infrastructure/docker-compose.prod.yml
+COMPOSE      := docker compose $(ENV_FLAG) -f $(COMPOSE_FILE_BASE) --project-directory .
 RUN          := $(COMPOSE) run --rm --build
 # The backend image is built only by the `migrate` service (see the compose file),
 # so one-shot backend runs build through it, then run without --build.
@@ -29,7 +37,7 @@ RUN_BACKEND  := $(COMPOSE) build --quiet migrate && $(COMPOSE) run --rm
 export E2E_BOT_TOKEN     ?= 1000000001:E2E-fake-token-not-a-real-bot
 export E2E_TELEGRAM_ID   ?= 100000001
 export E2E_FRONTEND_PORT ?= 5174
-COMPOSE_E2E := docker compose -p personal-coach-e2e -f $(COMPOSE_FILE_BASE) \
+COMPOSE_E2E := docker compose $(ENV_FLAG) -p personal-coach-e2e -f $(COMPOSE_FILE_BASE) \
                -f infrastructure/docker-compose.e2e.yml --project-directory .
 
 # Component commands (run inside the containers).
@@ -47,7 +55,7 @@ BACKEND_SERVICES := migrate api bot worker
 SVC = $(if $(filter backend,$(S)),$(BACKEND_SERVICES),$(S))
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-frontend up-backend up-prod down restart ps logs build build-prod rebuild \
+.PHONY: help up up-frontend up-backend down restart ps logs build rebuild \
         sh-frontend sh-backend test test-frontend test-backend e2e e2e-down \
         lint lint-frontend lint-backend build-frontend fmt check migrate migration \
         lock-backend lock-frontend gen-key tunnel clean
@@ -61,14 +69,11 @@ help: ## Show available targets
 up: ## Start the full stack (detached; tunnel not included — see `make tunnel`)
 	$(COMPOSE) up -d --build --renew-anon-volumes --remove-orphans
 
-up-frontend: ## Start only the frontend (Vite :5173; /api errors until the api is up)
+up-frontend: ## Start only the frontend (Vite on :FRONTEND_PORT, default 5173; /api errors until the api is up)
 	$(COMPOSE) up -d --build --renew-anon-volumes frontend
 
 up-backend: ## Start postgres, migrate, api, bot, worker
 	$(COMPOSE) up -d --build api bot worker
-
-up-prod: ## Start the stack from the PROD image targets (needs a filled-in .env)
-	$(COMPOSE_PROD) up -d --build --remove-orphans
 
 down: ## Stop the stack, keep volumes
 	$(COMPOSE) --profile '*' down --remove-orphans
@@ -85,9 +90,6 @@ logs: ## Tail logs (make logs S=<service>; S=backend = migrate+api+bot+worker)
 
 build: ## Build all dev images
 	$(COMPOSE) build
-
-build-prod: ## Build the prod images (what CI builds on every PR)
-	$(COMPOSE_PROD) build
 
 rebuild: ## Rebuild all dev images from scratch (no cache, fresh base images)
 	$(COMPOSE) build --no-cache --pull
@@ -160,7 +162,7 @@ gen-key: ## Print a new Fernet key for ENCRYPTION_KEYS
 	  "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
 
 tunnel: ## HTTPS tunnel to the frontend for Telegram; prints the URL
-	@if grep -qE '^CLOUDFLARED_TUNNEL_TOKEN=.+' .env 2>/dev/null; then \
+	@if grep -qE '^CLOUDFLARED_TUNNEL_TOKEN=.+' $(ENV_FILE) 2>/dev/null; then \
 	  $(COMPOSE) --profile tunnel-named up -d tunnel-named \
 	  && echo "Named tunnel started; URL = the hostname configured for it in Cloudflare."; \
 	else \
@@ -170,7 +172,7 @@ tunnel: ## HTTPS tunnel to the frontend for Telegram; prints the URL
 	    url=$$($(COMPOSE) --profile tunnel logs tunnel 2>&1 | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -1); \
 	    if [ -n "$$url" ]; then \
 	      echo "$$url"; \
-	      echo "Set MINI_APP_URL=$$url and MINI_APP_ORIGIN=$$url in .env, then: make up  (not restart: that would also restart the tunnel and change the URL)"; \
+	      echo "Set MINI_APP_URL=$$url and MINI_APP_ORIGIN=$$url in $(ENV_FILE), then: make up  (not restart: that would also restart the tunnel and change the URL)"; \
 	      exit 0; \
 	    fi; sleep 2; \
 	  done; \

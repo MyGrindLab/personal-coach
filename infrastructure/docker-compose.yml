@@ -3,8 +3,10 @@
 #   docker compose -f infrastructure/docker-compose.yml --project-directory . <cmd>
 #
 # Because of --project-directory ., every relative path below is relative to the
-# REPO ROOT, and the root .env (optional) feeds both `env_file` and ${...}
-# interpolation. Nothing here requires a .env: `make check` runs without one.
+# REPO ROOT. The optional infrastructure/.env (template: infrastructure/.env.example)
+# feeds both `env_file` below and ${...} interpolation — the Makefile passes
+# `--env-file infrastructure/.env` when the file exists. Nothing here requires
+# it: `make check` and CI run without one.
 #
 # Services (each independently runnable; `up <svc>` pulls in only its deps):
 #   postgres   data; init.sql adds the coach_test database
@@ -17,7 +19,9 @@
 #   tunnel-named   profile `tunnel-named`  cloudflared named tunnel (CLOUDFLARED_TUNNEL_TOKEN)
 #   backend-tools / frontend-tools   profile `tools`: lockfiles, gen-key (no app image needed)
 #
-# Overlays: docker-compose.prod.yml (prod build targets), docker-compose.e2e.yml (E2E).
+# Overlays: docker-compose.e2e.yml (E2E). Local setup only for now — there is no
+# prod overlay yet; the Dockerfiles' `prod` stages and frontend/nginx.conf are
+# kept for when prod deployment is set up.
 
 name: personal-coach
 
@@ -41,10 +45,10 @@ x-backend: &backend
   pull_policy: never   # local image only (built via migrate); never try a registry
   <<: *host-user
   env_file:
-    - path: ./.env
+    - path: ./infrastructure/.env
       required: false
   environment:
-    # Derived from the POSTGRES_* values unless .env sets DATABASE_URL explicitly.
+    # Derived from the POSTGRES_* values unless infrastructure/.env sets DATABASE_URL explicitly.
     DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-coach}:${POSTGRES_PASSWORD:-coach}@postgres:5432/${POSTGRES_DB:-coach}}
     TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-coach}:${POSTGRES_PASSWORD:-coach}@postgres:5432/coach_test
     UPLOAD_DIR: /data/uploads
@@ -57,7 +61,7 @@ services:
     image: postgres:16-alpine
     environment:
       # Local-only defaults; postgres is not published to the host. Set real
-      # values in .env for anything long-lived.
+      # values in infrastructure/.env for anything long-lived.
       POSTGRES_USER: ${POSTGRES_USER:-coach}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coach}
       POSTGRES_DB: ${POSTGRES_DB:-coach}
