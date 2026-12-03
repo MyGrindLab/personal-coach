@@ -70,6 +70,17 @@ ${Array.from({ length: 12 }, (_, i) => {
 
 test.describe.configure({ mode: 'serial' });
 
+// The E2E database keeps state between runs, and the server-saved language wins over Telegram's.
+// The journeys assert English text, so start from English whatever a past (failed) run left.
+test.beforeAll(async ({ request }) => {
+  const initData = signInitData({ id: TELEGRAM_ID, first_name: 'E2E', language_code: 'en' });
+  const res = await request.patch('/api/v1/me/settings', {
+    headers: { Authorization: `tma ${initData}` },
+    data: { language: 'en' },
+  });
+  expect(res.ok(), `reset language: ${res.status()} ${await res.text()}`).toBe(true);
+});
+
 test('outside Telegram the app asks to open it from the bot', async ({ page }) => {
   await page.route('**/telegram-web-app.js', (route) =>
     route.fulfill({ contentType: 'application/javascript', body: '' }),

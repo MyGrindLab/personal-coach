@@ -1,5 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
 import { isApiError } from './api/client';
 import { useMe } from './api/hooks';
 import { ErrorState, Loading } from './components/AsyncState';
@@ -15,14 +14,8 @@ function gateCode(error: unknown): GateCode | null {
 }
 
 function AuthenticatedGate({ children }: { children: ReactNode }) {
+  // useMe applies the server-saved language before resolving, so children mount in it.
   const me = useMe();
-  const { i18n } = useTranslation();
-  const language = me.data?.user.language;
-
-  // The language saved on the server wins over Telegram's client language.
-  useEffect(() => {
-    if (language && i18n.language !== language) void i18n.changeLanguage(language);
-  }, [language, i18n]);
 
   if (me.isPending) return <Loading />;
   if (me.error) {

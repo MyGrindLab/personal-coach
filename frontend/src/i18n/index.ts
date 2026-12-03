@@ -25,4 +25,13 @@ export function initI18n(initial: Language): typeof i18n {
   return i18n;
 }
 
+/**
+ * Switches the UI to `lng` (the language saved on the server). Call it before the screens that
+ * use it mount: a change made from a mount effect can be lost under StrictMode, where
+ * react-i18next's re-run effects reset `t` to the same function and React skips the re-render.
+ */
+export async function applyLanguage(lng: Language): Promise<void> {
+  if (i18n.isInitialized && i18n.language !== lng) await i18n.changeLanguage(lng);
+}
+
 export { i18n };

@@ -1,11 +1,13 @@
 import { screen } from '@testing-library/react';
 import { render } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { StrictMode } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { initI18n, pickLanguage } from './i18n';
 import { mockState } from './mocks/handlers';
 import { server } from './mocks/server';
-import { overrideInitData } from './telegram';
+import { getTelegramLanguage, overrideInitData, type TelegramWebApp } from './telegram';
 import { createTestQueryClient } from './test/utils';
 
 function renderApp(hash = '#/') {
@@ -61,5 +63,32 @@ describe('App', () => {
     mockState.me.user.language = 'ru';
     renderApp();
     expect(await screen.findByRole('heading', { name: 'Привет, Alex' })).toBeVisible();
+  });
+
+  describe('server language vs Telegram client language', () => {
+    afterEach(() => {
+      delete window.Telegram;
+    });
+
+    // Regression: the Telegram client is English, the user saved Russian. Rendered like
+    // main.tsx does (StrictMode, i18n started from Telegram's language_code), the UI used to
+    // stay English: the language switched after the tree had mounted and StrictMode's
+    // re-run of react-i18next's effects swallowed the re-render.
+    it('renders in the language saved on the server, not the Telegram one', async () => {
+      window.Telegram = {
+        WebApp: { initDataUnsafe: { user: { id: 1, language_code: 'en' } } } as TelegramWebApp,
+      };
+      initI18n(pickLanguage(getTelegramLanguage()));
+      mockState.me.user.language = 'ru';
+      window.location.hash = '#/settings';
+      render(
+        <StrictMode>
+          <App queryClient={createTestQueryClient()} />
+        </StrictMode>,
+      );
+      expect(await screen.findByRole('link', { name: 'Главная' })).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Настройки' })).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
+    });
   });
 });

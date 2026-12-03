@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { applyLanguage } from '../i18n';
 import { ApiError, apiRequest } from './client';
 import type {
   ActivitySummary,
@@ -38,8 +39,18 @@ export const queryKeys = {
 
 // --- me / settings / credentials ---------------------------------------
 
+/**
+ * The language saved on the server wins over Telegram's client language. It is applied here,
+ * before /me resolves, so the app behind SessionGate mounts already in that language.
+ */
+async function fetchMe(): Promise<Me> {
+  const me = await apiRequest<Me>('/me');
+  await applyLanguage(me.user.language);
+  return me;
+}
+
 export function useMe() {
-  return useQuery({ queryKey: queryKeys.me, queryFn: () => apiRequest<Me>('/me') });
+  return useQuery({ queryKey: queryKeys.me, queryFn: fetchMe });
 }
 
 export function useUpdateSettings() {

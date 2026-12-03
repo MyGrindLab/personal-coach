@@ -6,7 +6,7 @@ import type { Language, MeUser, SettingsPatch } from '../api/types';
 import { Field } from '../components/Field';
 import { StatusBadge } from '../components/StatusBadge';
 import { errorText } from '../i18n/errors';
-import { LANGUAGES } from '../i18n';
+import { applyLanguage, LANGUAGES } from '../i18n';
 import { detectTimeZone, timeZoneOptions } from '../lib/timezones';
 import { hapticNotify } from '../telegram';
 
@@ -34,7 +34,7 @@ function diff(initial: FormState, current: FormState): SettingsPatch {
 }
 
 function SettingsForm({ user }: { user: MeUser }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const initial = useMemo(() => fromUser(user), [user]);
   const [form, setForm] = useState<FormState>(initial);
   const save = useUpdateSettings();
@@ -55,7 +55,7 @@ function SettingsForm({ user }: { user: MeUser }) {
       onSuccess: (me) => {
         hapticNotify('success');
         setForm(fromUser(me.user));
-        if (me.user.language !== i18n.language) void i18n.changeLanguage(me.user.language);
+        void applyLanguage(me.user.language);
       },
       onError: () => hapticNotify('error'),
     });
