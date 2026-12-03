@@ -1,0 +1,42 @@
+# Overlay: isolated stack for browser E2E (Playwright MCP / @playwright/test).
+#   make e2e        start      make e2e-down   stop (keeps its volumes)
+#
+# Runs as a SEPARATE compose project (personal-coach-e2e) so it has its own
+# Postgres volume and never touches your dev data, and on a different host port
+# (frontend :5174 by default; the api is reached through its /api proxy) so it can run next to `make up`.
+#
+# Everything here is a test fixture, not a secret: the bot token is fake (the
+# api only uses it to verify initData signatures, which the E2E specs sign with
+# the same value), and the Fernet key only protects synthetic E2E data.
+# The bot service is not started: a fake token cannot long-poll Telegram.
+
+services:
+  postgres:
+    environment:
+      POSTGRES_USER: coach
+      POSTGRES_PASSWORD: coach
+      POSTGRES_DB: coach
+
+  migrate: &e2e-backend
+    env_file: !reset []
+    environment: !override
+      APP_ENV: e2e
+      DATABASE_URL: postgresql+asyncpg://coach:coach@postgres:5432/coach
+      UPLOAD_DIR: /data/uploads
+      TELEGRAM_BOT_TOKEN: ${E2E_BOT_TOKEN:?set by make e2e}
+      ALLOWED_TELEGRAM_IDS: ${E2E_TELEGRAM_ID:?set by make e2e}
+      ADMIN_TELEGRAM_IDS: ${E2E_TELEGRAM_ID:?set by make e2e}
+      ENCRYPTION_KEYS: ZTJlLW9ubHktZml4dHVyZS1ub3QtYS1zZWNyZXQtMDA=
+      MINI_APP_ORIGIN: http://localhost:${E2E_FRONTEND_PORT:-5174}
+      MINI_APP_URL: http://localhost:${E2E_FRONTEND_PORT:-5174}
+      LOG_LEVEL: INFO
+
+  api:
+    <<: *e2e-backend
+
+  worker:
+    <<: *e2e-backend
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:${E2E_FRONTEND_PORT:-5174}:5173"

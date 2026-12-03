@@ -1,0 +1,47 @@
+name: CI
+
+# The gate is `make check` — the exact command developers and agents run before
+# a PR. Everything runs in containers via the root Makefile; the runner only
+# needs Docker + Compose (preinstalled on ubuntu-latest). No .env is used.
+# Mark the `check` job as a required status check on master (branch protection)
+# so a red gate blocks the merge.
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: make check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Toolchain versions
+        run: docker version --format '{{.Server.Version}}' && docker compose version
+
+      - name: make check
+        run: make check
+
+      - name: Container logs on failure
+        if: failure()
+        run: make ps; docker compose -f infrastructure/docker-compose.yml --project-directory . logs --tail=200
+
+  build-prod:
+    name: build prod images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: make build-prod
+        run: make build-prod

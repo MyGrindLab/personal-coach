@@ -1,0 +1,319 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "yes": "Yes",
+    "no": "No",
+    "notSet": "—",
+    "openLink": "Open {{site}}"
+  },
+  "nav": {
+    "label": "Main menu",
+    "home": "Home",
+    "plan": "Plan",
+    "charts": "Charts",
+    "upload": "Upload",
+    "settings": "Settings"
+  },
+  "errors": {
+    "unauthorized": "Your session has expired. Close the app and open it again from the bot.",
+    "not_allowed": "This bot is invite-only. Ask the owner to add you.",
+    "start_bot_first": "Send /start to the bot first, then open this app again.",
+    "not_found": "Not found.",
+    "garmin_not_connected": "Garmin is not connected. Add your Garmin key first.",
+    "validation_error": "Some fields are wrong. Check them and try again.",
+    "invalid_key": "The key was rejected. Check that you copied all of it.",
+    "payload_too_large": "The file is too large.",
+    "upstream_unavailable": "The service is not responding. Try again in a few minutes.",
+    "network_error": "No connection. Check your internet and try again.",
+    "bad_response": "Something went wrong on the server. Try again later.",
+    "unknown": "Something went wrong. Try again."
+  },
+  "gate": {
+    "outsideTitle": "Open this app from the bot",
+    "outsideBody": "This page only works inside Telegram.",
+    "outsideStep1": "Open the Personal Coach bot chat in Telegram.",
+    "outsideStep2": "Tap the menu button next to the message field.",
+    "notAllowedTitle": "Invite only",
+    "startBotTitle": "Start the bot first",
+    "unauthorizedTitle": "Session expired"
+  },
+  "dashboard": {
+    "title": "Today",
+    "greeting": "Hi, {{name}}",
+    "hold": {
+      "title": "Training is paused",
+      "body": "You mentioned a symptom that needs a doctor. No workouts until a doctor has checked you. After that, send /clearhold to the bot."
+    },
+    "onboarding": "Setup is not finished. Continue in the bot chat.",
+    "banner": {
+      "openaiMissing": "Add your OpenAI key — the coach can't answer without it.",
+      "openaiInvalid": "Your OpenAI key stopped working. Add a new one.",
+      "garminMissing": "Connect Garmin to get sleep, HRV and workouts automatically.",
+      "garminInvalid": "Garmin rejected your key. Add a new one.",
+      "garminExpired": "Your Garmin key has expired. Create a new one.",
+      "garminExpiring_one": "Your Garmin key expires in {{count}} day. Create a new one.",
+      "garminExpiring_other": "Your Garmin key expires in {{count}} days. Create a new one.",
+      "garminExpiresToday": "Your Garmin key expires today. Create a new one.",
+      "fix": "Fix"
+    },
+    "readiness": {
+      "title": "Readiness",
+      "noData": "No data for today yet. Sync Garmin or tell the bot how you feel.",
+      "label": {
+        "high": "Ready for a hard session",
+        "moderate": "Train as planned, keep it controlled",
+        "low": "Take it easy today",
+        "unknown": "Not enough data"
+      },
+      "factors": "What it is based on",
+      "baseline": "usual {{value}}"
+    },
+    "today": {
+      "title": "Today's session",
+      "none": "Nothing planned for today.",
+      "noPlan": "No plan yet. Send /goal to the bot to set a goal and get a plan."
+    },
+    "activities": {
+      "title": "Recent workouts",
+      "empty": "No workouts yet. Sync Garmin or upload files."
+    },
+    "links": {
+      "connect": "Connections",
+      "profile": "Profile and health",
+      "upload": "Upload files"
+    }
+  },
+  "status": {
+    "missing": "Not connected",
+    "valid": "Connected",
+    "invalid": "Key rejected",
+    "expired": "Key expired"
+  },
+  "connect": {
+    "title": "Connections",
+    "intro": "Your keys are encrypted and never shown again. Only the last 4 characters are kept visible.",
+    "keyEnding": "Key …{{last4}}",
+    "deleteConfirm": "Delete this key?",
+    "deleted": "Key deleted",
+    "openai": {
+      "title": "OpenAI (required)",
+      "why": "The coach uses your OpenAI key to write answers and plans. Usage is billed to your OpenAI account.",
+      "guideTitle": "How to get an OpenAI key",
+      "step1": "Open the API keys page and sign in to your OpenAI account.",
+      "step2": "Tap “Create new secret key”. Name it “Personal Coach”. Leave permissions on “All”.",
+      "step3": "Copy the key right away (it starts with “sk-”). OpenAI shows it only once.",
+      "step4": "Make sure the account has credit: Settings → Billing. Without credit the key won't work.",
+      "step5": "Paste the key below and tap Save.",
+      "billingLink": "Open Billing",
+      "keyLabel": "OpenAI API key",
+      "keyPlaceholder": "sk-…",
+      "modelLabel": "Model (optional)",
+      "modelHint": "Leave empty to use the default model.",
+      "save": "Save key",
+      "saved": "OpenAI key saved and checked.",
+      "errorRequired": "Paste your OpenAI key.",
+      "errorFormat": "This doesn't look like an OpenAI key. It starts with “sk-” and has no spaces.",
+      "errorInvalid": "OpenAI did not accept this key. Check that you copied all of it and that the account has credit."
+    },
+    "garmin": {
+      "title": "Garmin (optional)",
+      "why": "With Garmin connected, the coach sees your sleep, HRV, Body Battery and workouts. Without it, you can upload files instead.",
+      "guideTitle": "How to get a Garmin key",
+      "step1": "Open the Personal API Token page in Garmin Connect and sign in. Use a browser — it's under Settings → Personal API Token.",
+      "step2": "Create a new token. Pick how long it stays valid: 30, 90, 180 days or 1 year.",
+      "step3": "Copy the token right away. You may not be able to see it again.",
+      "step4": "Paste it below. Choose the same validity and the day you created it, so we can remind you before it expires.",
+      "keyLabel": "Garmin Personal API key",
+      "createdLabel": "Created on",
+      "validityLabel": "Valid for",
+      "days": "{{count}} days",
+      "year": "1 year",
+      "expiresOn": "Expires on {{date}}",
+      "expiresIn_one": "Expires on {{date}} ({{count}} day left)",
+      "expiresIn_other": "Expires on {{date}} ({{count}} days left)",
+      "save": "Save key",
+      "saved": "Garmin key saved. Loading the last 4 weeks of data…",
+      "errorRequired": "Paste your Garmin key.",
+      "errorDateInvalid": "Pick the date you created the key.",
+      "errorDateFuture": "The creation date can't be in the future.",
+      "errorExpired": "With this date and validity the key has already expired. Create a new one.",
+      "errorInvalid": "Garmin did not accept this key. Check that you copied all of it and that it hasn't expired.",
+      "lastSync": "Last sync: {{time}}",
+      "neverSynced": "Not synced yet",
+      "lastError": "Last error: {{error}}",
+      "sync": "Sync now",
+      "syncing": "Syncing…",
+      "syncDone": "Sync finished.",
+      "syncFailed": "Sync failed: {{error}}"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "timezone": "Time zone",
+    "timezoneDetected": "Your device: {{tz}}",
+    "useDetected": "Use this",
+    "morningTime": "Morning plan at",
+    "morningHint": "The coach sends today's plan at this time.",
+    "weeklyEnabled": "Weekly summary on Sundays",
+    "weeklyTime": "Weekly summary at",
+    "saved": "Settings saved.",
+    "accountLinks": "Account"
+  },
+  "charts": {
+    "title": "Charts",
+    "range": "Period",
+    "days": "{{count}} days",
+    "sleep": "Sleep, hours",
+    "hrv": "HRV, ms",
+    "bodyBattery": "Body Battery",
+    "bbMax": "Max",
+    "bbMin": "Min",
+    "restingHr": "Resting heart rate, bpm",
+    "weeklyTime": "Training time per week, hours",
+    "weeklyLoad": "Training load per week",
+    "noData": "No data for this period.",
+    "noDataAtAll": "No data yet. Connect Garmin or upload files to see charts."
+  },
+  "plan": {
+    "title": "Plan",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "thisWeek": "This week",
+    "weekOf": "{{from}} – {{to}}",
+    "noPlan": "No plan yet. Send /goal to the bot to set a goal and get a plan.",
+    "emptyWeek": "Nothing planned this week.",
+    "restDay": "Rest",
+    "goal": "Goal",
+    "eventDate": "Event: {{date}}",
+    "notRealistic": "The coach thinks this target is too ambitious: {{reason}}",
+    "details": "Details",
+    "why": "Why",
+    "minutes": "{{count}} min",
+    "zone": "Zone {{zone}}",
+    "rpe": "Effort {{rpe}}/10",
+    "pace": "Pace {{from}}–{{to}} /km",
+    "repeats": "× {{count}}",
+    "sets": "{{sets}} × {{reps}}",
+    "setsTime": "{{sets}} × {{seconds}} s",
+    "rest": "rest {{seconds}} s",
+    "block": {
+      "warmup": "Warm-up",
+      "main": "Main part",
+      "cooldown": "Cool-down"
+    },
+    "status": {
+      "planned": "Planned",
+      "done": "Done",
+      "skipped": "Skipped",
+      "modified": "Changed"
+    },
+    "type": {
+      "easy": "Easy",
+      "long": "Long",
+      "interval": "Intervals",
+      "tempo": "Tempo",
+      "strength": "Strength",
+      "mobility": "Mobility",
+      "rest": "Rest",
+      "cross": "Cross-training"
+    }
+  },
+  "upload": {
+    "title": "Upload files",
+    "intro": "Send workouts or medical documents to the coach. Use this page for files over 20 MB — the bot chat can't take them.",
+    "whatTitle": "What you can upload",
+    "whatActivities": "Workouts: .fit, .gpx, .tcx, Garmin activities .csv, or a .zip (including the full Garmin data export).",
+    "whatDocs": "Documents: .pdf, .png, .jpg, .txt — for example a doctor's summary or blood test. The coach turns them into training limits.",
+    "exportHint": "Full Garmin export: Garmin account → Data Management → Export Your Data. Garmin emails you a link to a .zip.",
+    "exportLink": "Open Garmin export page",
+    "fileLabel": "File",
+    "maxSize": "Up to {{mb}} MB.",
+    "submit": "Upload",
+    "uploading": "Uploading…",
+    "errorNoFile": "Choose a file.",
+    "errorType": "This file type is not supported.",
+    "errorSize": "The file is larger than {{mb}} MB.",
+    "job": {
+      "queued": "Uploaded. Waiting to be processed…",
+      "running": "Processing…",
+      "doneActivity": "Done. Workouts are imported.",
+      "doneDocument": "Done. The coach has read the document.",
+      "failed": "Could not process the file: {{error}}"
+    },
+    "another": "Upload another file"
+  },
+  "profile": {
+    "title": "Profile and health",
+    "body": "Body",
+    "age": "Age",
+    "sex": "Sex",
+    "sexOptions": {
+      "unset": "Not specified",
+      "male": "Male",
+      "female": "Female"
+    },
+    "height": "Height, cm",
+    "weight": "Weight, kg",
+    "training": "Training",
+    "sports": "Sports",
+    "listHint": "Separate with commas.",
+    "experience": "Experience",
+    "weeklyHours": "Hours per week now",
+    "weeklyKm": "Km per week now",
+    "days": "Days you can train",
+    "minutes": "Minutes per session",
+    "preferredTime": "Preferred time of day",
+    "equipment": "Equipment",
+    "location": "Where you train",
+    "health": "Health",
+    "healthNote": "Encrypted. When you change this, the coach updates your training limits.",
+    "injuries": "Injuries",
+    "healthIssues": "Health issues",
+    "medications": "Medications and contraindications",
+    "preferences": "Preferences",
+    "saved": "Profile saved.",
+    "invalidNumber": "Enter a number.",
+    "constraints": "Training limits",
+    "constraintsIntro": "The coach never plans past an active limit. Turn one off only if a doctor said it no longer applies.",
+    "constraintsEmpty": "No limits yet.",
+    "constraintActive": "Active",
+    "source": {
+      "profile": "from your profile",
+      "document": "from a document",
+      "chat": "from chat",
+      "manual": "added manually"
+    },
+    "weekdays": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    }
+  },
+  "units": {
+    "km": "{{value}} km",
+    "bpm": "{{value}} bpm"
+  },
+  "readiness": {
+    "factor": {
+      "hrv": "HRV",
+      "sleep": "Sleep",
+      "sleep_h": "Sleep, h",
+      "sleep_score": "Sleep score",
+      "body_battery": "Body Battery",
+      "bb_max": "Body Battery",
+      "resting_hr": "Resting HR",
+      "checkin": "How you feel"
+    }
+  }
+}

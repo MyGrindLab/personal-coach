@@ -1,0 +1,52 @@
+# Overlay: run the PROD build targets locally (MVP prod = one Docker host + tunnel).
+#   make up-prod      (= base file + this file)
+# Code is baked into the images, no source mounts, images run as their non-root
+# user, long-running services restart on failure. Needs a filled-in .env.
+
+x-backend-prod: &backend-prod
+  build:
+    context: ./backend
+    dockerfile: ../infrastructure/backend/Dockerfile
+    target: prod
+  image: personal-coach-backend:prod
+  user: "10001:10001"   # the image's `app` user (overrides the dev host-uid)
+  volumes: !override
+    - uploads:/data/uploads
+
+services:
+  migrate:
+    <<: *backend-prod
+
+  api:
+    <<: *backend-prod
+    command: ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    restart: unless-stopped
+
+  bot:
+    <<: *backend-prod
+    restart: unless-stopped
+
+  worker:
+    <<: *backend-prod
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../infrastructure/frontend/Dockerfile
+      target: prod
+      additional_contexts:
+        infra: ./infrastructure/frontend
+    image: personal-coach-frontend:prod
+    user: "101:101"       # nginx-unprivileged's nginx user
+    environment: !override
+      API_UPSTREAM: http://api:8000
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
+    volumes: !reset []
+    restart: unless-stopped
+
+  tunnel:
+    restart: unless-stopped
+
+  tunnel-named:
+    restart: unless-stopped
