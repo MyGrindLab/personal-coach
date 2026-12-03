@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
@@ -63,9 +65,11 @@ async def test_all_design_tables_exist(db_conn: AsyncConnection) -> None:
     assert set(Base.metadata.tables) == DESIGN_TABLES
 
 
-async def test_head_is_initial_revision(db_conn: AsyncConnection) -> None:
+async def test_db_is_at_the_single_alembic_head(db_conn: AsyncConnection) -> None:
+    script = ScriptDirectory(str(Path(__file__).parents[2] / "alembic"))
+    [head] = script.get_heads()  # one linear history, no branches
     version = await db_conn.scalar(text("SELECT version_num FROM alembic_version"))
-    assert version == "0001_initial"
+    assert version == head
 
 
 async def test_user_defaults(db: AsyncSession) -> None:

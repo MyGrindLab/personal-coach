@@ -5,7 +5,7 @@ from __future__ import annotations
 import enum
 from datetime import datetime, time
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, String, Text, Time, text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, Time, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, created_at_column, str_enum
@@ -63,6 +63,9 @@ class User(Base):
     )
     # Rule ids / a short code only, never user text.
     training_hold_reason: Mapped[str | None] = mapped_column(Text)
+    # Set when Telegram reports the user blocked the bot; scheduled messages stop until
+    # the user writes to the bot again (cleared by the bot's user middleware).
+    bot_blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 
 

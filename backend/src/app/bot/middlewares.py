@@ -5,7 +5,8 @@
 - `AllowlistMiddleware`: private chats only; a non-allowlisted user gets one localized
   "invite only" reply per update and nothing is stored.
 - `UserMiddleware`: loads the `users` row; `/start` creates it (language from Telegram's
-  `language_code`). Without a row, any other update gets "send /start".
+  `language_code`). Without a row, any other update gets "send /start". Any update
+  clears `bot_blocked_at` (the user can reach the bot again, so scheduled messages resume).
   Puts `user`, `lang`, and `user_created` into the handler data.
 
 The red-flag guard is not a middleware: it runs inside every flow that takes free text
@@ -105,6 +106,8 @@ class UserMiddleware(BaseMiddleware):
             user = found
         if tg_user.first_name and user.first_name != tg_user.first_name[:255]:
             user.first_name = tg_user.first_name[:255]
+        if user.bot_blocked_at is not None:
+            user.bot_blocked_at = None  # writing to the bot again means it's unblocked
         data["user"] = user
         data["user_created"] = created
         data["lang"] = str(user.language)

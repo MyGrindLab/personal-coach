@@ -1,7 +1,7 @@
 """Periodic ticks (design 6). They run only in the worker that holds the advisory lock,
 so a second replica can't double-enqueue or double-send.
 
-Add a tick by appending a `Tick` to `TICKS` (T8: notify tick).
+Add a tick by appending a `Tick` to `TICKS`.
 """
 
 from __future__ import annotations
@@ -16,8 +16,17 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.db.models import Credential, CredentialStatus, JobKind, Provider, SyncState
+from app.db.models import (
+    Credential,
+    CredentialStatus,
+    JobKind,
+    OnboardingState,
+    Provider,
+    SyncState,
+    User,
+)
 from app.db.session import get_engine, session_scope
+from app.domain import notifications
 from app.jobs import queue
 from app.logging import get_logger
 
@@ -57,7 +66,33 @@ async def sync_tick(session: AsyncSession, now: datetime) -> int:
     return count
 
 
-TICKS: list[Tick] = [Tick("sync", 10 * 60, sync_tick)]
+async def notify_tick(session: AsyncSession, now: datetime) -> int:
+    """Enqueue due `morning` / `weekly` / `key_expiry` jobs (rules in
+    `domain.notifications`). One job per (user, kind, key): skipped if one was already
+    enqueued (in any status) or the notification was already sent. The handlers claim the
+    `sent_notifications` row too, so a duplicate job can never send twice."""
+    rows = await session.execute(
+        select(User, Credential)
+        .outerjoin(
+            Credential,
+            (Credential.user_id == User.id) & (Credential.provider == Provider.GARMIN),
+        )
+        .where(User.onboarding_state == OnboardingState.ACTIVE, User.bot_blocked_at.is_(None))
+        .order_by(User.id)
+    )
+    count = 0
+    for user, garmin in rows.tuples().all():
+        for due in notifications.due_notifications(user, garmin, now):
+            if await notifications.already_sent(session, user.id, due.kind, due.key):
+                continue
+            if await notifications.job_exists(session, user.id, due.job_kind, due.key):
+                continue
+            await queue.enqueue(session, due.job_kind, user_id=user.id, payload=due.payload)
+            count += 1
+    return count
+
+
+TICKS: list[Tick] = [Tick("sync", 10 * 60, sync_tick), Tick("notify", 5 * 60, notify_tick)]
 
 
 async def _run_tick(tick: Tick, stop: asyncio.Event) -> None:

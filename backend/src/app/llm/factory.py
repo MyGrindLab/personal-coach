@@ -3,7 +3,8 @@
 Production builds `app.llm.openai_client.OpenAIClient(api_key=..., model=...)`.
 Tests swap the builder with `override(...)` (see the `fake_llm` fixture), so no
 test can reach OpenAI. With `APP_ENV=e2e` (and no override) `build` returns a
-`FakeLLM`: a key containing `invalid` fails `validate_key`, any other key passes.
+`FakeLLM`: a key containing `invalid` fails `validate_key`, any other key passes, and
+every purpose gets a canned default (`llm/e2e.py`) so bot/worker flows complete.
 """
 
 from __future__ import annotations
@@ -35,7 +36,9 @@ E2E_MODEL = "e2e-fake"
 
 def _e2e_client(api_key: str) -> LLMClient:
     """APP_ENV=e2e: never reach OpenAI. Mirrors the Mini App mocks' magic `invalid` key."""
-    return FakeLLM(key_valid="invalid" not in api_key.lower())
+    from app.llm.e2e import canned_response
+
+    return FakeLLM(key_valid="invalid" not in api_key.lower(), fallback=canned_response)
 
 
 _builder: LLMBuilder | None = None

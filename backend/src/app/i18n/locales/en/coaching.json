@@ -87,5 +87,6 @@
       "checkin": "check-in {value}/100",
       "pain": "pain: {value}"
     }
-  }
+  },
+  "next_week_header": "Next week's sessions are in your plan:"
 }

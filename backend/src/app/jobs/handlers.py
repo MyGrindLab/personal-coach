@@ -12,7 +12,7 @@ failure is recorded (`final`: no more retries). `after_commit(ctx, job)` runs
 after a successful commit (e.g. deleting the raw upload).
 
 Add a kind with `@register(JobKind.X)`; modules with handlers are imported by
-`load_handlers()` (T8 adds its own module there).
+`load_handlers()` (listed in `HANDLER_MODULES`).
 """
 
 from __future__ import annotations
@@ -63,11 +63,12 @@ class JobSpec:
 
 REGISTRY: dict[str, JobSpec] = {}
 
-# Modules whose import registers handlers. Append yours (T8: scheduled flows).
+# Modules whose import registers handlers. Append yours.
 HANDLER_MODULES: list[str] = [
     "app.jobs.garmin_jobs",
     "app.coach.jobs",
     "app.jobs.onboarding_jobs",
+    "app.jobs.notification_jobs",
 ]
 
 

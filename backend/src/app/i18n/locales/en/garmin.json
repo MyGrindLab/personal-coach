@@ -8,5 +8,8 @@
     "too_large": "This archive is too large or suspicious to unpack safely, so it wasn't imported.",
     "missing": "The uploaded file was not found. Please upload it again.",
     "other": "The import failed. Please try again later."
-  }
+  },
+  "key_expiring": "Your Garmin Personal API key expires in {days} day(s), on {date}. Create a new key in Garmin and add it in the app so syncing doesn't stop.",
+  "key_expires_today": "Your Garmin Personal API key expires today ({date}). Add a new key in the app so syncing doesn't stop.",
+  "key_expired": "Your Garmin Personal API key expired on {date}. Syncing will stop until you add a new key in the app."
 }
