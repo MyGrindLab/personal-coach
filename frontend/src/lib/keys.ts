@@ -12,8 +12,12 @@ export function computeKeyExpiry(createdOn: IsoDate, validityDays: number): IsoD
   return toIsoDate(addDays(created, validityDays));
 }
 
+/** Backend `ApiKey`: 8..512 characters after trimming. */
+export const API_KEY_MIN_LENGTH = 8;
+export const API_KEY_MAX_LENGTH = 512;
+
 export type GarminFormError =
-  'key_required' | 'date_invalid' | 'date_in_future' | 'already_expired';
+  'key_required' | 'key_too_short' | 'date_invalid' | 'date_in_future' | 'already_expired';
 
 export interface GarminFormInput {
   apiKey: string;
@@ -27,7 +31,9 @@ export function validateGarminForm(
   now: Date,
 ): Partial<Record<'apiKey' | 'createdOn', GarminFormError>> {
   const errors: Partial<Record<'apiKey' | 'createdOn', GarminFormError>> = {};
-  if (input.apiKey.trim().length === 0) errors.apiKey = 'key_required';
+  const key = input.apiKey.trim();
+  if (key.length === 0) errors.apiKey = 'key_required';
+  else if (key.length < API_KEY_MIN_LENGTH) errors.apiKey = 'key_too_short';
 
   const created = parseIsoDate(input.createdOn);
   const todayIso = toIsoDate(now);

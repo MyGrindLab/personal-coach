@@ -5,6 +5,23 @@ export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as con
 const NUMBER_FIELDS = ['age', 'height_cm', 'weight_kg', 'hours', 'km', 'minutes'] as const;
 export type NumberField = (typeof NUMBER_FIELDS)[number];
 
+/** Bounds from backend schemas.ProfileDataPatch / WeeklyVolume / Availability. */
+export const NUMBER_RULES: Record<NumberField, { min: number; max: number; integer: boolean }> = {
+  age: { min: 10, max: 100, integer: true },
+  height_cm: { min: 100, max: 250, integer: false },
+  weight_kg: { min: 25, max: 300, integer: false },
+  hours: { min: 0, max: 100, integer: false },
+  km: { min: 0, max: 2000, integer: false },
+  minutes: { min: 0, max: 1440, integer: true },
+};
+
+/** Backend `Label` (short text and list items) and `ShortText` (health) limits. */
+export const LABEL_MAX = 64;
+export const HEALTH_TEXT_MAX = 2000;
+
+/** `not_a_number`: unparsable; `out_of_range`: outside NUMBER_RULES (incl. a fraction for ints). */
+export type NumberIssue = 'not_a_number' | 'out_of_range';
+
 /** Everything the form edits, as the raw strings the inputs hold. */
 export interface ProfileFormValues {
   age: string;
@@ -52,11 +69,16 @@ export function toFormValues(profile: Profile): ProfileFormValues {
   };
 }
 
-function parseNumber(raw: string): number | null | 'invalid' {
+function parseNumber(raw: string, field: NumberField): number | null | NumberIssue {
   const trimmed = raw.trim().replace(',', '.');
   if (trimmed === '') return null;
   const value = Number(trimmed);
-  return Number.isFinite(value) && value >= 0 ? value : 'invalid';
+  if (!Number.isFinite(value)) return 'not_a_number';
+  const rule = NUMBER_RULES[field];
+  if (value < rule.min || value > rule.max || (rule.integer && !Number.isInteger(value))) {
+    return 'out_of_range';
+  }
+  return value;
 }
 
 const parseList = (raw: string) =>
@@ -67,19 +89,24 @@ const parseList = (raw: string) =>
 
 const textOrNull = (raw: string) => (raw.trim() === '' ? null : raw.trim());
 
-export type ProfileFormResult =
-  { ok: true; patch: ProfilePatch } | { ok: false; invalid: NumberField[] };
+export type NumberIssues = Partial<Record<NumberField, NumberIssue>>;
 
-/** Validates numbers and builds the PATCH /profile body. Empty fields become null. */
+export type ProfileFormResult =
+  { ok: true; patch: ProfilePatch } | { ok: false; invalid: NumberIssues };
+
+/**
+ * Validates numbers against the backend's bounds and builds the PATCH /profile body.
+ * Empty fields become null.
+ */
 export function toPatch(values: ProfileFormValues): ProfileFormResult {
   const numbers = {} as Record<NumberField, number | null>;
-  const invalid: NumberField[] = [];
+  const invalid: NumberIssues = {};
   for (const field of NUMBER_FIELDS) {
-    const parsed = parseNumber(values[field]);
-    if (parsed === 'invalid') invalid.push(field);
+    const parsed = parseNumber(values[field], field);
+    if (typeof parsed === 'string') invalid[field] = parsed;
     else numbers[field] = parsed;
   }
-  if (invalid.length > 0) return { ok: false, invalid };
+  if (Object.keys(invalid).length > 0) return { ok: false, invalid };
 
   return {
     ok: true,

@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { apiError } from '../../mocks/handlers';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GarminConnection, OpenAIConnection } from '../../api/types';
 import { mockState } from '../../mocks/handlers';
 import { server } from '../../mocks/server';
@@ -67,6 +68,21 @@ describe('OpenAI key form', () => {
     expect(await screen.findByText(/OpenAI did not accept this key/)).toBeVisible();
   });
 
+  it('asks for a model when the server has no default (422 on `model`)', async () => {
+    server.use(
+      http.put('*/api/v1/credentials/openai', () =>
+        apiError(422, 'validation_error', 'no model configured on the server; pass `model`', {
+          model: 'required',
+        }),
+      ),
+    );
+    renderWithProviders(<OpenAICard connection={missingOpenAI} />);
+    await userEvent.type(screen.getByLabelText('OpenAI API key'), 'sk-proj-1234567890abcdWXYZ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    expect(await screen.findByText(/The server has no default model/)).toBeVisible();
+    expect(screen.getByLabelText('Model (optional)')).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('sends a trimmed key (and the model when given) and confirms', async () => {
     const bodies = recordBodies('put', '/credentials/openai');
     renderWithProviders(<OpenAICard connection={missingOpenAI} />);
@@ -82,6 +98,9 @@ describe('OpenAI key form', () => {
 
 describe('Garmin key form', () => {
   const NOW = new Date(2026, 0, 20); // 20 Jan 2026
+  // The mock API, like the backend, rejects a key_expires_at before *its* today.
+  beforeEach(() => vi.useFakeTimers({ now: NOW, toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
 
   function fillDate(value: string) {
     fireEvent.change(screen.getByLabelText('Created on'), { target: { value } });

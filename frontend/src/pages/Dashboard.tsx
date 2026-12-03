@@ -76,7 +76,10 @@ function ReadinessBody({ readiness }: { readiness: Readiness }) {
                       ({t('dashboard.readiness.baseline', { value: f.baseline })})
                     </span>
                   )}
-                  {f.effect && <span className="factor__effect"> {f.effect}</span>}
+                  <span className={`factor__effect factor__effect--${f.effect}`}>
+                    {' '}
+                    {t(`readiness.effect.${f.effect}`)}
+                  </span>
                 </span>
               </li>
             ))}

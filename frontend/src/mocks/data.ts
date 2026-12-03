@@ -1,4 +1,5 @@
-// Fixture data for the msw mocks. Shapes follow src/api/types.ts (= the §4 contract).
+// Fixture data for the msw mocks. Shapes follow src/api/types.ts (= the §4 contract);
+// src/api/contract.test.ts validates every mock response against the backend's OpenAPI snapshot.
 import type {
   ActivitySummary,
   DailyMetric,
@@ -54,7 +55,6 @@ export function makeProfile(): Profile {
       availability: { days: ['tue', 'thu', 'sat', 'sun'], minutes: 60, preferred_time: 'morning' },
       equipment: ['dumbbells', 'pull-up bar'],
       location: 'park and home',
-      skipped: [],
     },
     health: {
       injuries: 'Left knee pain after long runs (2024)',
@@ -103,6 +103,7 @@ export function makeGoal(): Goal {
       realistic: true,
       reason: 'Current 10 km pace supports it.',
       adjusted_target: null,
+      adjusted_description: null,
     },
   };
 }
@@ -266,10 +267,10 @@ export function makeReadiness(): Readiness {
     score: 72,
     label: 'moderate',
     factors: [
-      { name: 'hrv', value: 58, baseline: 63, effect: '−' },
-      { name: 'sleep_h', value: 6.4, baseline: 7.3, effect: '−' },
-      { name: 'bb_max', value: 84, baseline: 80, effect: '+' },
-      { name: 'resting_hr', value: 51, baseline: 52, effect: '0' },
+      { name: 'hrv', value: 58, baseline: 63, effect: 'negative' },
+      { name: 'sleep_h', value: 6.4, baseline: null, effect: 'neutral' },
+      { name: 'body_battery', value: 84, baseline: null, effect: 'positive' },
+      { name: 'resting_hr', value: 51, baseline: 52, effect: 'neutral' },
     ],
   };
 }

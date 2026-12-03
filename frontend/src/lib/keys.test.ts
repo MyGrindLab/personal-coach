@@ -21,13 +21,19 @@ describe('computeKeyExpiry', () => {
 });
 
 describe('validateGarminForm', () => {
-  const ok = { apiKey: 'abc', createdOn: '2026-01-19', validityDays: 90 };
+  const ok = { apiKey: 'garmin-key-1234', createdOn: '2026-01-19', validityDays: 90 };
 
   it('accepts a fresh key', () => {
     expect(validateGarminForm(ok, NOW)).toEqual({});
   });
   it('requires a key', () => {
     expect(validateGarminForm({ ...ok, apiKey: '   ' }, NOW)).toEqual({ apiKey: 'key_required' });
+  });
+  it('rejects a key shorter than the API minimum (8)', () => {
+    expect(validateGarminForm({ ...ok, apiKey: ' abc1234 ' }, NOW)).toEqual({
+      apiKey: 'key_too_short',
+    });
+    expect(validateGarminForm({ ...ok, apiKey: 'abcd1234' }, NOW)).toEqual({});
   });
   it('rejects a creation date in the future', () => {
     expect(validateGarminForm({ ...ok, createdOn: '2026-01-21' }, NOW).createdOn).toBe(

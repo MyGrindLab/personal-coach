@@ -1,6 +1,15 @@
 // Mirror of the /api/v1 contract (docs/mvp-design.md §4) and the plan schema (§5.6).
 // The backend's Pydantic models in backend/src/app/api/schemas.py are the other half.
-// Any drift between the two is a bug.
+// Any drift between the two is a bug: src/api/contract.test.ts checks these types and the
+// msw mocks against the backend's OpenAPI snapshot (src/api/contract/openapi.json).
+//
+// Backend conventions worth knowing:
+//   - ids are integers; dates are "YYYY-MM-DD"; date-times are ISO 8601 with an offset.
+//   - text the backend may not have (first_name, goal/activity sport, constraint description)
+//     comes back as "" rather than null.
+//   - `goal.target`, `goal.assessment`, `plan session.session` and `profile.data` are free-form
+//     JSON on the wire (`dict[str, Any]`); their shapes here come from the domain models
+//     (domain/goals.py, domain/plans/schema.py, schemas.ProfileDataPatch).
 
 export type Language = 'en' | 'ru';
 
@@ -42,6 +51,7 @@ export type GarminStatus = 'missing' | 'valid' | 'invalid' | 'expired';
 export interface OpenAIConnection {
   status: OpenAIStatus;
   last4: string | null;
+  /** The user's model override; null = the server default (OPENAI_MODEL). */
   model: string | null;
 }
 
@@ -54,9 +64,14 @@ export interface GarminConnection {
   last_error: string | null;
 }
 
+export interface Connections {
+  openai: OpenAIConnection;
+  garmin: GarminConnection;
+}
+
 export interface Me {
   user: MeUser;
-  connections: { openai: OpenAIConnection; garmin: GarminConnection };
+  connections: Connections;
 }
 
 export type SettingsPatch = Partial<
@@ -67,7 +82,9 @@ export type SettingsPatch = Partial<
 >;
 
 export interface PutOpenAIRequest {
+  /** 8..512 chars after trimming. */
   api_key: string;
+  /** 1..64 chars; omit to use the server default. Required when the server has none. */
   model?: string;
 }
 export interface PutOpenAIResponse {
@@ -77,7 +94,9 @@ export interface PutOpenAIResponse {
 }
 
 export interface PutGarminRequest {
+  /** 8..512 chars after trimming. */
   api_key: string;
+  /** Must not be before today in the user's time zone. */
   key_expires_at: IsoDate;
 }
 export interface PutGarminResponse {
@@ -87,6 +106,7 @@ export interface PutGarminResponse {
 }
 
 export type JobId = number;
+/** `JobOut.kind` is typed `str` on the wire; the values are db.models.JobKind. */
 export type JobKind =
   | 'garmin_sync'
   | 'activity_import'
@@ -102,9 +122,11 @@ export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 export interface JobAccepted {
   job_id: JobId;
 }
+export type UploadKind = Extract<JobKind, 'activity_import' | 'document'>;
+
 export interface UploadAccepted {
   job_id: JobId;
-  kind: 'activity_import' | 'document';
+  kind: UploadKind;
 }
 export interface Job {
   id: JobId;
@@ -115,6 +137,7 @@ export interface Job {
 
 // --- profile -----------------------------------------------------------
 
+/** `profiles.data` (schemas.ProfileDataPatch). `skipped` is lifted out into Profile.skipped. */
 export interface ProfileData {
   age?: number | null;
   sex?: string | null;
@@ -130,7 +153,6 @@ export interface ProfileData {
   } | null;
   equipment?: string[] | null;
   location?: string | null;
-  skipped?: string[] | null;
 }
 
 export interface ProfileHealth {
@@ -146,8 +168,9 @@ export interface Profile {
   skipped: string[];
 }
 
+/** Shallow merge of `data` and `health`; `skipped` replaces the list. `null` clears a field. */
 export interface ProfilePatch {
-  data?: Partial<ProfileData>;
+  data?: ProfileData;
   health?: Partial<ProfileHealth>;
   skipped?: string[];
 }
@@ -165,12 +188,14 @@ export type ConstraintKind =
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
+export type ConstraintSource = 'profile' | 'document' | 'chat' | 'manual';
+
 export interface HealthConstraint {
   id: number;
   kind: ConstraintKind;
   value: JsonValue;
   description: string;
-  source: 'profile' | 'document' | 'chat' | 'manual';
+  source: ConstraintSource;
   active: boolean;
 }
 
@@ -183,17 +208,24 @@ export interface GoalTarget {
   metric?: string | null;
 }
 
+export type GoalStatus = 'draft' | 'proposed' | 'active' | 'archived';
+
+/** domain/goals.py: what the coach stores after assessing a goal. */
+export interface GoalAssessment {
+  realistic: boolean;
+  reason: string;
+  adjusted_target: GoalTarget | null;
+  adjusted_description: string | null;
+}
+
 export interface Goal {
   id: number;
-  status: 'draft' | 'proposed' | 'active' | 'archived';
+  status: GoalStatus;
   sport: string;
   description: string;
+  /** `{}` when the coach could not parse a target. */
   target: GoalTarget;
-  assessment: {
-    realistic: boolean;
-    reason: string;
-    adjusted_target: GoalTarget | null;
-  } | null;
+  assessment: GoalAssessment | null;
 }
 
 export type SessionType =
@@ -287,11 +319,18 @@ export interface ActivitySummary {
 
 export type ReadinessLabel = 'high' | 'moderate' | 'low' | 'unknown';
 
+export type FactorEffect = 'positive' | 'neutral' | 'negative';
+
+/** Names produced by domain/readiness.py. */
+export type ReadinessFactorName =
+  'hrv' | 'sleep_h' | 'sleep_score' | 'body_battery' | 'resting_hr' | 'checkin' | 'pain';
+
 export interface ReadinessFactor {
-  name: string;
+  /** One of ReadinessFactorName today; typed as string so a new factor still renders. */
+  name: ReadinessFactorName | (string & {});
   value: number | string | null;
   baseline: number | string | null;
-  effect: string;
+  effect: FactorEffect;
 }
 
 export interface Readiness {
@@ -303,18 +342,32 @@ export interface Readiness {
 
 // --- errors ------------------------------------------------------------
 
+/** api/errors.py ErrorCode, with the HTTP status each one comes with. */
 export type ApiErrorCode =
-  | 'unauthorized'
-  | 'not_allowed'
-  | 'start_bot_first'
-  | 'not_found'
-  | 'garmin_not_connected'
-  | 'validation_error'
-  | 'invalid_key'
-  | 'payload_too_large'
-  | 'upstream_unavailable';
+  | 'unauthorized' // 401
+  | 'not_allowed' // 403
+  | 'start_bot_first' // 403
+  | 'not_found' // 404
+  | 'method_not_allowed' // 405
+  | 'garmin_not_connected' // 409
+  | 'payload_too_large' // 413
+  | 'validation_error' // 422
+  | 'invalid_key' // 422
+  | 'internal_error' // 500
+  | 'upstream_unavailable' // 502
+  // Outside the enum: Starlette's fallback for other 4xx, and /healthz when the DB is down (503).
+  | 'bad_request'
+  | 'db_unavailable';
 
-/** Body of every non-2xx response. `fields` only accompanies validation_error. */
+/** GET /healthz (unauthenticated). */
+export interface Healthz {
+  status: 'ok';
+}
+
+/**
+ * Body of every non-2xx response. `fields` only accompanies validation_error; its keys are
+ * dotted paths without the location prefix ("data.age", "from", "file").
+ */
 export interface ApiErrorBody {
   error: {
     code: ApiErrorCode | string;

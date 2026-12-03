@@ -23,6 +23,7 @@ import { GARMIN_TOKEN_URL } from './links';
 
 const FORM_ERROR_KEY: Record<GarminFormError, string> = {
   key_required: 'connect.garmin.errorRequired',
+  key_too_short: 'connect.garmin.errorTooShort',
   date_invalid: 'connect.garmin.errorDateInvalid',
   date_in_future: 'connect.garmin.errorDateFuture',
   already_expired: 'connect.garmin.errorExpired',
@@ -113,6 +114,11 @@ export function GarminCard({
         },
         onError: (error) => {
           hapticNotify('error');
+          // 422 validation_error on key_expires_at: already expired in the user's time zone.
+          if (isApiError(error) && error.fields?.key_expires_at) {
+            setErrors({ createdOn: t('connect.garmin.errorExpired') });
+            return;
+          }
           setErrors({
             apiKey:
               isApiError(error) && error.code === 'invalid_key'

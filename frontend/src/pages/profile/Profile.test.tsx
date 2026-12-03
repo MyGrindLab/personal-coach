@@ -28,6 +28,20 @@ describe('Profile', () => {
     expect(mockState.profile.data.age).toBe(34);
   });
 
+  it('rejects numbers outside the API bounds before sending', async () => {
+    renderWithProviders(<ProfilePage />, { route: '/profile' });
+    const age = await screen.findByLabelText('Age');
+    await userEvent.clear(age);
+    await userEvent.type(age, '34.5');
+    const height = screen.getByLabelText('Height, cm');
+    await userEvent.clear(height);
+    await userEvent.type(height, '90');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter a whole number from 10 to 100.')).toBeVisible();
+    expect(screen.getByText('Enter a number from 100 to 250.')).toBeVisible();
+    expect(mockState.profile.data.age).toBe(34);
+  });
+
   it('turns a health limit off', async () => {
     renderWithProviders(<ProfilePage />, { route: '/profile' });
     const limits = await screen.findByRole('region', { name: 'Training limits' });

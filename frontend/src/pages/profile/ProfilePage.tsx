@@ -8,10 +8,14 @@ import { errorText } from '../../i18n/errors';
 import { hapticNotify } from '../../telegram';
 import { ConstraintsCard } from './ConstraintsCard';
 import {
+  HEALTH_TEXT_MAX,
+  LABEL_MAX,
+  NUMBER_RULES,
   toFormValues,
   toPatch,
   WEEKDAYS,
   type NumberField,
+  type NumberIssues,
   type ProfileFormValues,
 } from './profileForm';
 
@@ -27,7 +31,7 @@ const HEALTH_FIELDS: { key: keyof ProfileHealth; label: string }[] = [
 function ProfileForm({ profile }: { profile: Profile }) {
   const { t } = useTranslation();
   const [values, setValues] = useState(() => toFormValues(profile));
-  const [invalid, setInvalid] = useState<NumberField[]>([]);
+  const [invalid, setInvalid] = useState<NumberIssues>({});
   const save = useUpdateProfile();
 
   const setText = (key: TextField, value: string) => {
@@ -46,8 +50,13 @@ function ProfileForm({ profile }: { profile: Profile }) {
     }));
   };
 
-  const numberError = (field: NumberField) =>
-    invalid.includes(field) ? t('profile.invalidNumber') : null;
+  const numberError = (field: NumberField) => {
+    const issue = invalid[field];
+    if (!issue) return null;
+    if (issue === 'not_a_number') return t('profile.invalidNumber');
+    const { min, max, integer } = NUMBER_RULES[field];
+    return t(integer ? 'profile.wholeNumber' : 'profile.outOfRange', { min, max });
+  };
 
   const numberInput = (field: NumberField, label: string) => (
     <Field label={t(label)} error={numberError(field)}>
@@ -63,12 +72,13 @@ function ProfileForm({ profile }: { profile: Profile }) {
     </Field>
   );
 
-  const textInput = (field: TextField, label: string, hint?: string) => (
+  const textInput = (field: TextField, label: string, hint?: string, listField = false) => (
     <Field label={t(label)} hint={hint}>
       {(props) => (
         <input
           {...props}
           type="text"
+          maxLength={listField ? undefined : LABEL_MAX}
           value={values[field]}
           onChange={(e) => setText(field, e.target.value)}
         />
@@ -84,7 +94,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       hapticNotify('error');
       return;
     }
-    setInvalid([]);
+    setInvalid({});
     save.mutate(result.patch, {
       onSuccess: (updated) => {
         hapticNotify('success');
@@ -122,7 +132,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
       <section className="card">
         <h2 className="card__title">{t('profile.training')}</h2>
-        {textInput('sports', 'profile.sports', t('profile.listHint'))}
+        {textInput('sports', 'profile.sports', t('profile.listHint'), true)}
         {textInput('experience', 'profile.experience')}
         <div className="form__row">
           {numberInput('hours', 'profile.weeklyHours')}
@@ -145,7 +155,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
           {numberInput('minutes', 'profile.minutes')}
           {textInput('preferred_time', 'profile.preferredTime')}
         </div>
-        {textInput('equipment', 'profile.equipment', t('profile.listHint'))}
+        {textInput('equipment', 'profile.equipment', t('profile.listHint'), true)}
         {textInput('location', 'profile.location')}
       </section>
 
@@ -158,6 +168,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
               <textarea
                 {...props}
                 rows={2}
+                maxLength={HEALTH_TEXT_MAX}
                 value={values.health[key]}
                 onChange={(e) => setHealth(key, e.target.value)}
               />

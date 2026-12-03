@@ -24,6 +24,7 @@ export function OpenAICard({ connection }: { connection: OpenAIConnection }) {
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState('');
   const [keyError, setKeyError] = useState<string | null>(null);
+  const [modelError, setModelError] = useState<string | null>(null);
   const save = usePutOpenAIKey();
   const remove = useDeleteOpenAIKey();
 
@@ -36,6 +37,7 @@ export function OpenAICard({ connection }: { connection: OpenAIConnection }) {
       return;
     }
     setKeyError(null);
+    setModelError(null);
     const trimmedModel = model.trim();
     save.mutate(
       { api_key: apiKey.trim(), ...(trimmedModel ? { model: trimmedModel } : {}) },
@@ -46,6 +48,11 @@ export function OpenAICard({ connection }: { connection: OpenAIConnection }) {
         },
         onError: (error) => {
           hapticNotify('error');
+          // 422 validation_error on `model`: the server has no default (OPENAI_MODEL unset).
+          if (isApiError(error) && error.fields?.model) {
+            setModelError(t('connect.openai.errorModelRequired'));
+            return;
+          }
           setKeyError(
             isApiError(error) && error.code === 'invalid_key'
               ? t('connect.openai.errorInvalid')
@@ -104,13 +111,18 @@ export function OpenAICard({ connection }: { connection: OpenAIConnection }) {
             />
           )}
         </Field>
-        <Field label={t('connect.openai.modelLabel')} hint={t('connect.openai.modelHint')}>
+        <Field
+          label={t('connect.openai.modelLabel')}
+          hint={t('connect.openai.modelHint')}
+          error={modelError}
+        >
           {(props) => (
             <input
               {...props}
               type="text"
               autoComplete="off"
               spellCheck={false}
+              maxLength={64}
               value={model}
               onChange={(e) => setModel(e.target.value)}
             />

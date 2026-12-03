@@ -1,5 +1,7 @@
 // msw handlers implementing the /api/v1 contract (docs/mvp-design.md §4) on in-memory state.
 // Used by vitest (src/test/setup.ts) and by `VITE_USE_MOCKS=true` dev mode (browser.ts).
+// Status codes, error codes and `fields` keys follow backend/src/app/api (errors.py, schemas.py,
+// services/*); src/api/contract.test.ts checks the success bodies against the OpenAPI snapshot.
 // Magic inputs for exercising error paths:
 //   - an API key containing "invalid" -> 422 invalid_key
 //   - a Garmin key containing "down"  -> 502 upstream_unavailable
@@ -12,6 +14,8 @@ import {
   type PathParams,
   type StrictRequest,
 } from 'msw';
+import { API_KEY_MAX_LENGTH, API_KEY_MIN_LENGTH } from '../lib/keys';
+import { MAX_UPLOAD_MB } from '../lib/uploads';
 import type {
   ApiErrorBody,
   HealthConstraint,
@@ -21,10 +25,13 @@ import type {
   Profile,
   ProfilePatch,
   PutGarminRequest,
+  PutGarminResponse,
   PutOpenAIRequest,
+  PutOpenAIResponse,
   SettingsPatch,
+  UploadKind,
 } from '../api/types';
-import { parseIsoDate, today } from '../lib/dates';
+import { parseIsoDate, toIsoDate, today } from '../lib/dates';
 import {
   makeActivities,
   makeConstraints,
@@ -93,6 +100,14 @@ function withAuth<P extends PathParams = PathParams>(
       : apiError(401, 'unauthorized', 'Missing or invalid initData');
 }
 
+const SETTINGS_KEYS = new Set<string>([
+  'language',
+  'timezone',
+  'morning_time',
+  'weekly_summary_enabled',
+  'weekly_summary_time',
+] satisfies (keyof SettingsPatch)[]);
+
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function isTimeZone(tz: string): boolean {
@@ -116,19 +131,51 @@ function enqueue(kind: JobKind, willFail = false): number {
   return id;
 }
 
+/** Like FastAPI's request validation: one message per bad field, 422 validation_error. */
+function invalid(fields: Record<string, string>) {
+  return apiError(422, 'validation_error', 'invalid request', fields);
+}
+
+/** Backend `ApiKey`: stripped, 8..512 chars. Null when fine. */
+function apiKeyError(raw: unknown): string | null {
+  if (typeof raw !== 'string') return 'Field required';
+  const length = raw.trim().length;
+  if (length < API_KEY_MIN_LENGTH)
+    return `String should have at least ${API_KEY_MIN_LENGTH} characters`;
+  if (length > API_KEY_MAX_LENGTH)
+    return `String should have at most ${API_KEY_MAX_LENGTH} characters`;
+  return null;
+}
+
+/** services/training.check_range plus FastAPI's required `from`/`to` query params. */
 function rangeFilter<T extends { date: string }>(rows: T[], url: URL, maxDays: number) {
   const from = url.searchParams.get('from');
   const to = url.searchParams.get('to');
-  if (!from || !to || !parseIsoDate(from) || !parseIsoDate(to) || from > to) {
-    return apiError(422, 'validation_error', 'from/to are required', {
-      from: 'required',
-      to: 'required',
-    });
+  const fields: Record<string, string> = {};
+  if (!from || !parseIsoDate(from))
+    fields.from = from ? 'Input should be a valid date' : 'Field required';
+  if (!to || !parseIsoDate(to)) fields.to = to ? 'Input should be a valid date' : 'Field required';
+  if (Object.keys(fields).length > 0 || !from || !to) return invalid(fields);
+  if (from > to) {
+    return apiError(422, 'validation_error', '`from` must not be after `to`', { from: 'after to' });
   }
   if (daysUntil(to) - daysUntil(from) + 1 > maxDays) {
-    return apiError(422, 'validation_error', `Range is longer than ${maxDays} days`);
+    return apiError(422, 'validation_error', `range is longer than ${maxDays} days`, {
+      to: `max ${maxDays} days`,
+    });
   }
   return HttpResponse.json(rows.filter((row) => row.date >= from && row.date <= to));
+}
+
+/** An integer query param within [min, max], FastAPI-style; `fallback` when absent. */
+function intParam(url: URL, name: string, fallback: number, min: number, max: number) {
+  const raw = url.searchParams.get(name);
+  if (raw === null) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value)) return { [name]: 'Input should be a valid integer' };
+  if (value < min) return { [name]: `Input should be greater than or equal to ${min}` };
+  if (value > max) return { [name]: `Input should be less than or equal to ${max}` };
+  return value;
 }
 
 const UPLOAD_EXT = /\.(fit|gpx|tcx|csv|zip|pdf|png|jpe?g|txt)$/i;
@@ -147,6 +194,11 @@ export const handlers = [
     withAuth(async ({ request }) => {
       const patch = (await request.json()) as SettingsPatch;
       const fields: Record<string, string> = {};
+      // schemas.SettingsPatch: extra="forbid", and an explicit null is rejected.
+      for (const [key, value] of Object.entries(patch)) {
+        if (!SETTINGS_KEYS.has(key)) fields[key] = 'Extra inputs are not permitted';
+        else if (value === null) fields[key] = 'must not be null';
+      }
       if (patch.timezone !== undefined && !isTimeZone(patch.timezone))
         fields.timezone = 'Unknown time zone';
       if (patch.morning_time !== undefined && !TIME_RE.test(patch.morning_time))
@@ -167,16 +219,25 @@ export const handlers = [
     `${API}/credentials/openai`,
     withAuth(async ({ request }) => {
       const body = (await request.json()) as PutOpenAIRequest;
-      if (!body.api_key || body.api_key.includes('invalid')) {
-        return apiError(422, 'invalid_key', 'OpenAI rejected the key');
+      const keyError = apiKeyError(body.api_key);
+      const model = body.model?.trim();
+      if (keyError) return invalid({ api_key: keyError });
+      if (model !== undefined && (model.length < 1 || model.length > 64)) {
+        return invalid({ model: 'String should have 1..64 characters' });
       }
-      const openai = {
-        status: 'valid' as const,
-        last4: body.api_key.slice(-4),
-        model: body.model ?? null,
+      const apiKey = body.api_key.trim();
+      if (apiKey.includes('invalid'))
+        return apiError(422, 'invalid_key', 'OpenAI rejected the key');
+      const response: PutOpenAIResponse = {
+        status: 'valid',
+        last4: apiKey.slice(-4),
+        model: model ?? null,
       };
-      mockState.me = { ...mockState.me, connections: { ...mockState.me.connections, openai } };
-      return HttpResponse.json(openai);
+      mockState.me = {
+        ...mockState.me,
+        connections: { ...mockState.me.connections, openai: { ...response } },
+      };
+      return HttpResponse.json(response);
     }),
   ),
 
@@ -192,28 +253,37 @@ export const handlers = [
     `${API}/credentials/garmin`,
     withAuth(async ({ request }) => {
       const body = (await request.json()) as PutGarminRequest;
-      if (!parseIsoDate(body.key_expires_at ?? '')) {
-        return apiError(422, 'validation_error', 'Invalid date', { key_expires_at: 'YYYY-MM-DD' });
+      const fields: Record<string, string> = {};
+      const keyError = apiKeyError(body.api_key);
+      if (keyError) fields.api_key = keyError;
+      if (!parseIsoDate(body.key_expires_at ?? ''))
+        fields.key_expires_at = 'Input should be a valid date';
+      if (Object.keys(fields).length > 0) return invalid(fields);
+      if (body.key_expires_at < toIsoDate(today())) {
+        return apiError(422, 'validation_error', 'the key has already expired', {
+          key_expires_at: 'in the past',
+        });
       }
-      if (!body.api_key || body.api_key.includes('invalid')) {
+      const apiKey = body.api_key.trim();
+      if (apiKey.includes('invalid'))
         return apiError(422, 'invalid_key', 'Garmin rejected the key');
-      }
-      if (body.api_key.includes('down'))
-        return apiError(502, 'upstream_unavailable', 'Garmin is down');
+      if (apiKey.includes('down'))
+        return apiError(502, 'upstream_unavailable', 'Garmin is unavailable');
       mockState.me.connections.garmin = {
         status: 'valid',
-        last4: body.api_key.slice(-4),
+        last4: apiKey.slice(-4),
         key_expires_at: body.key_expires_at,
         days_left: daysUntil(body.key_expires_at),
-        last_sync_at: null,
+        last_sync_at: mockState.me.connections.garmin.last_sync_at,
         last_error: null,
       };
       enqueue('garmin_sync');
-      return HttpResponse.json({
+      const response: PutGarminResponse = {
         status: 'valid',
-        last4: body.api_key.slice(-4),
+        last4: apiKey.slice(-4),
         key_expires_at: body.key_expires_at,
-      });
+      };
+      return HttpResponse.json(response);
     }),
   ),
 
@@ -236,7 +306,7 @@ export const handlers = [
     `${API}/sync`,
     withAuth(() => {
       if (mockState.me.connections.garmin.status !== 'valid') {
-        return apiError(409, 'garmin_not_connected', 'Garmin is not connected');
+        return apiError(409, 'garmin_not_connected', 'connect a valid Garmin key first');
       }
       return HttpResponse.json({ job_id: enqueue('garmin_sync') }, { status: 202 });
     }),
@@ -248,11 +318,17 @@ export const handlers = [
       const form = await request.formData();
       const file = form.get('file');
       if (!(file instanceof File))
-        return apiError(422, 'validation_error', 'file is required', { file: 'required' });
+        return apiError(422, 'validation_error', 'a `file` part is required', { file: 'required' });
       if (!UPLOAD_EXT.test(file.name)) {
-        return apiError(422, 'validation_error', 'Unsupported file type', { file: 'extension' });
+        return apiError(422, 'validation_error', 'unsupported file type', { file: 'extension' });
       }
-      const kind = ACTIVITY_EXT.test(file.name) ? 'activity_import' : 'document';
+      if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        return apiError(413, 'payload_too_large', `file is larger than ${MAX_UPLOAD_MB} MB`);
+      }
+      if (file.size === 0) {
+        return apiError(422, 'validation_error', 'the file is empty', { file: 'empty' });
+      }
+      const kind: UploadKind = ACTIVITY_EXT.test(file.name) ? 'activity_import' : 'document';
       const jobId = enqueue(kind, file.name.toLowerCase().startsWith('fail.'));
       return HttpResponse.json({ job_id: jobId, kind }, { status: 202 });
     }),
@@ -262,7 +338,7 @@ export const handlers = [
     `${API}/jobs/:id`,
     withAuth<{ id: string }>(({ params }) => {
       const job = mockState.jobs.get(Number(params.id));
-      if (!job) return apiError(404, 'not_found', 'No such job');
+      if (!job) return apiError(404, 'not_found', 'no such job');
       // Each poll moves the job one step: queued -> running -> done|failed.
       job.polls += 1;
       if (job.status === 'queued') job.status = 'running';
@@ -290,7 +366,7 @@ export const handlers = [
       mockState.profile = {
         data: { ...mockState.profile.data, ...patch.data },
         health: { ...mockState.profile.health, ...patch.health },
-        skipped: patch.skipped ?? mockState.profile.skipped,
+        skipped: patch.skipped ? [...new Set(patch.skipped)] : mockState.profile.skipped,
       };
       return HttpResponse.json(mockState.profile);
     }),
@@ -306,10 +382,10 @@ export const handlers = [
     withAuth<{ id: string }>(async ({ request, params }) => {
       const body = (await request.json()) as { active?: unknown };
       if (typeof body.active !== 'boolean') {
-        return apiError(422, 'validation_error', 'active must be a boolean', { active: 'boolean' });
+        return invalid({ active: 'Input should be a valid boolean' });
       }
       const constraint = mockState.constraints.find((c) => c.id === Number(params.id));
-      if (!constraint) return apiError(404, 'not_found', 'No such constraint');
+      if (!constraint) return apiError(404, 'not_found', 'no such constraint');
       constraint.active = body.active;
       return HttpResponse.json(constraint);
     }),
@@ -333,16 +409,27 @@ export const handlers = [
   http.get(
     `${API}/metrics/weekly-load`,
     withAuth(({ request }) => {
-      const weeks = Number(new URL(request.url).searchParams.get('weeks') ?? 12);
-      return HttpResponse.json(makeWeeklyLoad(Number.isFinite(weeks) ? weeks : 12));
+      const weeks = intParam(new URL(request.url), 'weeks', 12, 1, 52);
+      if (typeof weeks !== 'number') return invalid(weeks);
+      return HttpResponse.json(makeWeeklyLoad(weeks));
     }),
   ),
 
   http.get(
     `${API}/activities`,
     withAuth(({ request }) => {
-      const limit = Number(new URL(request.url).searchParams.get('limit') ?? 20);
-      return HttpResponse.json(makeActivities().slice(0, limit));
+      const url = new URL(request.url);
+      const limit = intParam(url, 'limit', 20, 1, 100);
+      if (typeof limit !== 'number') return invalid(limit);
+      const before = url.searchParams.get('before');
+      const beforeMs = before === null ? null : Date.parse(before);
+      if (beforeMs !== null && Number.isNaN(beforeMs)) {
+        return invalid({ before: 'Input should be a valid datetime' });
+      }
+      const rows = makeActivities().filter(
+        (a) => beforeMs === null || Date.parse(a.start_time) < beforeMs,
+      );
+      return HttpResponse.json(rows.slice(0, limit));
     }),
   ),
 

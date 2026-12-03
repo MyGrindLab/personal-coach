@@ -483,6 +483,14 @@ textarea {
   padding: 4px 0;
 }
 
+.factor__effect--positive {
+  color: var(--ok-color);
+}
+
+.factor__effect--negative {
+  color: var(--destructive-color);
+}
+
 /* plan */
 .week {
   list-style: none;

@@ -43,6 +43,9 @@ describe('App', () => {
     renderApp();
     expect(await screen.findByRole('heading', { name: 'Hi, Alex' })).toBeVisible();
     expect(await screen.findByText('72')).toBeVisible();
+    // Readiness factors: localized names and effects (domain/readiness.py values).
+    expect(screen.getByText('Body Battery')).toBeVisible();
+    expect(screen.getByText('lowers')).toBeVisible();
     expect(screen.getByText(/Garmin key expires in 5 days/)).toBeVisible();
     expect(screen.getByRole('navigation', { name: 'Main menu' })).toBeVisible();
   });
