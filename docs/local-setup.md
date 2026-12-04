@@ -45,11 +45,12 @@ make logs S=bot      # should show "bot.webhook_set"
 ```
 
 ## 5. Use it
-In Telegram, open your bot and send **`/start`**. Answer the questions, then connect your keys in the Mini App:
+In Telegram, open your bot and send **`/start`**, then connect your keys in the Mini App (button in the chat):
 - OpenAI key: platform.openai.com/api-keys
 - Garmin key (optional): connect.garmin.com/app/settings/personalApiToken
 
-Then set your goal and accept the plan.
+Then just chat: tell it about your training, ask questions, or say "make me a plan". There's no questionnaire.
+Start fresh any time with **`/reset`** (or Mini App → Settings → Start over).
 
 ## Everyday
 | command | what it does |
