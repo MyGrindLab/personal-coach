@@ -60,6 +60,8 @@ Frameworks, libraries and commands are chosen when each component is scaffolded,
 
 ## Running it
 
+**Short step-by-step guide: [docs/local-setup.md](docs/local-setup.md).**
+
 **Everything runs in Docker.** You don't need node or Python installed on your machine.
 
 ```
