@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
+  <Activities>
+    <Activity Sport="Biking">
+      <Id>2026-11-27T16:00:00Z</Id>
+      <Lap StartTime="2026-11-27T16:00:00Z">
+        <TotalTimeSeconds>600</TotalTimeSeconds>
+        <DistanceMeters>5000</DistanceMeters>
+        <AverageHeartRateBpm><Value>130</Value></AverageHeartRateBpm>
+        <MaximumHeartRateBpm><Value>150</Value></MaximumHeartRateBpm>
+        <Track>
+          <Trackpoint><Time>2026-11-27T16:00:00Z</Time><AltitudeMeters>100</AltitudeMeters><HeartRateBpm><Value>110</Value></HeartRateBpm></Trackpoint>
+          <Trackpoint><Time>2026-11-27T16:05:00Z</Time><AltitudeMeters>120</AltitudeMeters><HeartRateBpm><Value>140</Value></HeartRateBpm></Trackpoint>
+          <Trackpoint><Time>2026-11-27T16:10:00Z</Time><AltitudeMeters>115</AltitudeMeters><HeartRateBpm><Value>150</Value></HeartRateBpm></Trackpoint>
+        </Track>
+      </Lap>
+      <Lap StartTime="2026-11-27T16:10:00Z">
+        <TotalTimeSeconds>600</TotalTimeSeconds>
+        <DistanceMeters>5500</DistanceMeters>
+        <AverageHeartRateBpm><Value>145</Value></AverageHeartRateBpm>
+        <MaximumHeartRateBpm><Value>165</Value></MaximumHeartRateBpm>
+        <Track>
+          <Trackpoint><Time>2026-11-27T16:20:00Z</Time><AltitudeMeters>130</AltitudeMeters><HeartRateBpm><Value>165</Value></HeartRateBpm></Trackpoint>
+        </Track>
+      </Lap>
+    </Activity>
+  </Activities>
+</TrainingCenterDatabase>

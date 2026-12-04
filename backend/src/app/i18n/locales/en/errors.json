@@ -1,0 +1,13 @@
+{
+  "unauthorized": "Open this app from the bot.",
+  "not_allowed": "This app is invite-only.",
+  "start_bot_first": "Send /start to the bot first.",
+  "not_found": "Not found.",
+  "garmin_not_connected": "Garmin is not connected.",
+  "validation_error": "Some fields are invalid.",
+  "invalid_key": "The key was rejected by the provider.",
+  "payload_too_large": "The file is too large (max {max_mb} MB).",
+  "upstream_unavailable": "The provider is unavailable. Try again later.",
+  "unsupported_file": "Unsupported file type: {ext}.",
+  "internal": "Something went wrong. Try again later."
+}

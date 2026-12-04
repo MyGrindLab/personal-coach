@@ -1,0 +1,8 @@
+{
+  "safety_stop": "Stop training now. What you describe can be a sign of a serious problem. See a doctor; if it is acute (chest pain, fainting, shortness of breath at rest, one-sided weakness), call emergency services. Training plans are paused until you clear the hold with /clearhold after a check.",
+  "hold_reminder": "Training is paused until a doctor's check. Use /clearhold once you're cleared.",
+  "hold_cleared": "Hold cleared. Plans are back on.",
+  "hold_clear_button": "Checked by a doctor / false alarm",
+  "key_invalid": "Your {provider} key stopped working. Update it in the app.",
+  "degraded_notice": "The coach is unavailable right now, so here are the numbers only."
+}

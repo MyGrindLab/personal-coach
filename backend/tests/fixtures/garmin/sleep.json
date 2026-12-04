@@ -1,0 +1,12 @@
+{
+  "dailySleepDTO": {
+    "calendarDate": "2026-11-30",
+    "sleepTimeSeconds": 27000,
+    "deepSleepSeconds": 5400,
+    "averageSpO2Value": 95.0,
+    "sleepScores": {"overall": {"value": 82, "qualifierKey": "GOOD"}}
+  },
+  "restingHeartRate": 48,
+  "avgOvernightHrv": 61.0,
+  "sleepLevels": [{"startGMT": "2026-11-29T23:00:00.0", "activityLevel": 1.0}]
+}
