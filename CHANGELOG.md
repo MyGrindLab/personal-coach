@@ -7,7 +7,7 @@ Every `/feature` and `/fix` run adds **one line** under `[Unreleased]` before th
 ## [Unreleased]
 
 ### Added
-- Personal Coach MVP: RU/EN Telegram bot with onboarding interview, goals, health-aware training plans, Garmin Personal API sync and file import, doctor's documents, morning plan, post-workout review, weekly summary, and a Mini App for keys, settings and charts
+- Personal Coach MVP: RU/EN chat-first Telegram coach (no questionnaire, /reset to start over) with goals, health-aware training plans, Garmin Personal API sync and file import, doctor's documents, morning plan, post-workout review, weekly summary, and a Mini App for keys, settings and charts
 <!-- - New capability, one line, with the PR and Jira key: `Health endpoint at /healthz ([#12](...), PROJ-123)` -->
 
 ### Changed

@@ -20,18 +20,11 @@ export type IsoDate = string;
 /** ISO 8601 date-time */
 export type IsoDateTime = string;
 
-export type OnboardingState =
-  | 'NEW'
-  | 'LANGUAGE'
-  | 'DISCLAIMER'
-  | 'PROFILE'
-  | 'HEALTH'
-  | 'CONNECT'
-  | 'GOAL'
-  | 'GOAL_CONFIRM'
-  | 'DOCS'
-  | 'PLAN_PROPOSED'
-  | 'ACTIVE';
+/**
+ * Chat-first onboarding: `new` = no valid OpenAI key yet; `chatting` = key connected, no accepted
+ * plan; `active` = a plan was accepted (scheduled morning/weekly messages run).
+ */
+export type OnboardingState = 'new' | 'chatting' | 'active';
 
 export interface MeUser {
   telegram_id: number;
@@ -72,6 +65,15 @@ export interface Connections {
 export interface Me {
   user: MeUser;
   connections: Connections;
+}
+
+/**
+ * `POST /me/reset`. `start_over` keeps the account, keys and Garmin data (200 + `Me`);
+ * `delete_all` removes everything incl. the account (204; afterwards /me is 403 start_bot_first).
+ */
+export type ResetScope = 'start_over' | 'delete_all';
+export interface ResetRequest {
+  scope: ResetScope;
 }
 
 export type SettingsPatch = Partial<

@@ -1,15 +1,39 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useActivities, useMe, usePlanSessions, useReadiness } from '../api/hooks';
-import type { Me, Readiness } from '../api/types';
+import type { Me, OnboardingState, Readiness } from '../api/types';
 import { Banner } from '../components/Banner';
 import { Card } from '../components/Card';
 import { EmptyState, QueryView } from '../components/AsyncState';
 import { formatDuration, toIsoDate, today } from '../lib/dates';
 import { useFormatters } from '../lib/format';
+import { canCloseApp, closeApp } from '../telegram';
 import { SessionView } from './plan/SessionView';
 
 const EXPIRY_WARN_DAYS = 7;
+
+/** Chat-first onboarding: `new` needs an OpenAI key, `chatting` needs a plan from the chat. */
+function OnboardingBanner({ state }: { state: OnboardingState }) {
+  const { t } = useTranslation();
+  if (state === 'new') {
+    return (
+      <Banner tone="info" action={{ to: '/connect', label: t('dashboard.onboarding.connect') }}>
+        {t('dashboard.onboarding.new')}
+      </Banner>
+    );
+  }
+  if (state === 'chatting') {
+    const action = canCloseApp()
+      ? { onClick: closeApp, label: t('dashboard.onboarding.toChat') }
+      : undefined;
+    return (
+      <Banner tone="info" action={action}>
+        {t('dashboard.onboarding.chatting')}
+      </Banner>
+    );
+  }
+  return null;
+}
 
 function ConnectionBanners({ me }: { me: Me }) {
   const { t } = useTranslation();
@@ -17,10 +41,13 @@ function ConnectionBanners({ me }: { me: Me }) {
   const fix = { to: '/connect', label: t('dashboard.banner.fix') };
   const banners: { key: string; text: string; tone: 'warning' | 'info' }[] = [];
 
-  if (openai.status === 'missing') {
-    banners.push({ key: 'openai', text: t('dashboard.banner.openaiMissing'), tone: 'warning' });
-  } else if (openai.status === 'invalid') {
-    banners.push({ key: 'openai', text: t('dashboard.banner.openaiInvalid'), tone: 'warning' });
+  // While onboarding is `new` the onboarding banner already asks for the OpenAI key.
+  if (me.user.onboarding_state !== 'new') {
+    if (openai.status === 'missing') {
+      banners.push({ key: 'openai', text: t('dashboard.banner.openaiMissing'), tone: 'warning' });
+    } else if (openai.status === 'invalid') {
+      banners.push({ key: 'openai', text: t('dashboard.banner.openaiInvalid'), tone: 'warning' });
+    }
   }
 
   if (garmin.status === 'missing') {
@@ -167,16 +194,14 @@ export function DashboardPage() {
           {t('dashboard.hold.body')}
         </Banner>
       )}
-      {user.onboarding_state !== 'ACTIVE' && (
-        <Banner tone="info">{t('dashboard.onboarding')}</Banner>
-      )}
+      <OnboardingBanner state={user.onboarding_state} />
       <ConnectionBanners me={me.data} />
 
       <Card title={t('dashboard.readiness.title')}>
         <QueryView query={readiness}>{(r) => <ReadinessBody readiness={r} />}</QueryView>
       </Card>
 
-      {!user.training_hold && <TodaySession hasPlan={user.onboarding_state === 'ACTIVE'} />}
+      {!user.training_hold && <TodaySession hasPlan={user.onboarding_state === 'active'} />}
       <RecentActivities />
 
       <nav className="link-list" aria-label={t('settings.accountLinks')}>

@@ -28,6 +28,7 @@ import type {
   PutGarminResponse,
   PutOpenAIRequest,
   PutOpenAIResponse,
+  ResetScope,
   SettingsPatch,
   UploadKind,
 } from '../api/types';
@@ -53,6 +54,8 @@ interface MockJob extends Job {
 
 interface MockState {
   me: Me;
+  /** After POST /me/reset {scope: delete_all}: the user row is gone, every call is 403. */
+  deleted: boolean;
   profile: Profile;
   constraints: HealthConstraint[];
   jobs: Map<number, MockJob>;
@@ -62,6 +65,7 @@ interface MockState {
 function initialState(): MockState {
   return {
     me: makeMe(),
+    deleted: false,
     profile: makeProfile(),
     constraints: makeConstraints(),
     jobs: new Map(),
@@ -90,14 +94,16 @@ function authorized(request: StrictRequest<DefaultBodyType>): boolean {
   return header.startsWith('tma ') && header.length > 'tma '.length;
 }
 
-/** Wraps a resolver with the initData check every endpoint except /healthz does. */
+/** Wraps a resolver with the initData + user-exists check every endpoint except /healthz does. */
 function withAuth<P extends PathParams = PathParams>(
   resolver: HttpResponseResolver<P>,
 ): HttpResponseResolver<P> {
-  return (info) =>
-    authorized(info.request)
-      ? resolver(info)
-      : apiError(401, 'unauthorized', 'Missing or invalid initData');
+  return (info) => {
+    if (!authorized(info.request))
+      return apiError(401, 'unauthorized', 'Missing or invalid initData');
+    if (mockState.deleted) return apiError(403, 'start_bot_first', 'send /start to the bot first');
+    return resolver(info);
+  };
 }
 
 const SETTINGS_KEYS = new Set<string>([
@@ -211,6 +217,41 @@ export const handlers = [
       if (Object.keys(fields).length > 0)
         return apiError(422, 'validation_error', 'Invalid settings', fields);
       mockState.me = { ...mockState.me, user: { ...mockState.me.user, ...patch } };
+      return HttpResponse.json(mockState.me);
+    }),
+  ),
+
+  http.post(
+    `${API}/me/reset`,
+    withAuth(async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      // schemas.ResetRequest: extra="forbid", scope is a literal.
+      const fields: Record<string, string> = {};
+      for (const key of Object.keys(body)) {
+        if (key !== 'scope') fields[key] = 'Extra inputs are not permitted';
+      }
+      if (!('scope' in body)) fields.scope = 'Field required';
+      else if (body.scope !== 'start_over' && body.scope !== 'delete_all') {
+        fields.scope = "Input should be 'start_over' or 'delete_all'";
+      }
+      if (Object.keys(fields).length > 0) return invalid(fields);
+      const scope = body.scope as ResetScope;
+      if (scope === 'delete_all') {
+        mockState.deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }
+      // Keys and Garmin data stay; profile, goal, plan, chat, check-ins, health notes, documents go.
+      mockState.me.user = {
+        ...mockState.me.user,
+        onboarding_state: mockState.me.connections.openai.status === 'valid' ? 'chatting' : 'new',
+        training_hold: false,
+      };
+      mockState.profile = {
+        data: {},
+        health: { injuries: null, health_issues: null, medications: null, preferences: null },
+        skipped: [],
+      };
+      mockState.constraints = [];
       return HttpResponse.json(mockState.me);
     }),
   ),

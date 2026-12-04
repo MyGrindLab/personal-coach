@@ -54,7 +54,12 @@
       "title": "Training is paused",
       "body": "You mentioned a symptom that needs a doctor. No workouts until a doctor has checked you. After that, send /clearhold to the bot."
     },
-    "onboarding": "Setup is not finished. Continue in the bot chat.",
+    "onboarding": {
+      "new": "Connect your OpenAI key to start chatting with the coach.",
+      "connect": "Connect",
+      "chatting": "Ask the coach for a plan in the chat.",
+      "toChat": "Go to chat"
+    },
     "banner": {
       "openaiMissing": "Add your OpenAI key — the coach can't answer without it.",
       "openaiInvalid": "Your OpenAI key stopped working. Add a new one.",
@@ -171,7 +176,24 @@
     "weeklyEnabled": "Weekly summary on Sundays",
     "weeklyTime": "Weekly summary at",
     "saved": "Settings saved.",
-    "accountLinks": "Account"
+    "accountLinks": "Account",
+    "reset": {
+      "title": "Start over",
+      "startOver": {
+        "body": "Clears your profile, goal, plan, chat, check-ins, health notes and documents. Your keys and Garmin data stay.",
+        "button": "Start over",
+        "confirm": "Clear all of this and start over? This can't be undone.",
+        "yes": "Yes, start over",
+        "pending": "Starting over…"
+      },
+      "deleteAll": {
+        "body": "Deletes everything, including your keys and Garmin data. To use the coach again, send /start to the bot.",
+        "button": "Delete all my data",
+        "confirm": "Delete all your data for good? This can't be undone.",
+        "yes": "Yes, delete everything",
+        "pending": "Deleting…"
+      }
+    }
   },
   "charts": {
     "title": "Charts",

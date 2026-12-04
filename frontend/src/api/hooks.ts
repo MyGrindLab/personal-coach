@@ -19,6 +19,7 @@ import type {
   PutOpenAIRequest,
   PutOpenAIResponse,
   Readiness,
+  ResetRequest,
   SettingsPatch,
   UploadAccepted,
   WeeklyLoad,
@@ -59,6 +60,41 @@ export function useUpdateSettings() {
     mutationFn: (patch: SettingsPatch) =>
       apiRequest<Me>('/me/settings', { method: 'PATCH', body: patch }),
     onSuccess: (me) => qc.setQueryData(queryKeys.me, me),
+  });
+}
+
+/**
+ * Start over: the server clears profile, goal, plan, chat, check-ins, health notes and documents
+ * (keys and Garmin data stay) and answers with the fresh /me. Every cached query is now stale.
+ */
+export function useStartOver() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => {
+      const body: ResetRequest = { scope: 'start_over' };
+      return apiRequest<Me>('/me/reset', { method: 'POST', body });
+    },
+    onSuccess: async (me) => {
+      // Off-screen data (profile, plan...) would otherwise flash its old values on the next visit.
+      qc.removeQueries({ type: 'inactive' });
+      qc.setQueryData(queryKeys.me, me);
+      await qc.invalidateQueries();
+    },
+  });
+}
+
+/**
+ * Delete all data, the account included (204). /me then answers 403 start_bot_first, so resetting
+ * the cache sends SessionGate back through loading to its "start the bot first" screen.
+ */
+export function useDeleteAllData() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => {
+      const body: ResetRequest = { scope: 'delete_all' };
+      return apiRequest<void>('/me/reset', { method: 'POST', body });
+    },
+    onSuccess: () => qc.resetQueries(),
   });
 }
 

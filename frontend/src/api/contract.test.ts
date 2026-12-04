@@ -54,6 +54,8 @@ import type {
   Readiness,
   ReadinessFactor,
   ReadinessLabel,
+  ResetRequest,
+  ResetScope,
   SettingsPatch,
   UploadAccepted,
   UploadKind,
@@ -184,6 +186,8 @@ const ENDPOINTS: Endpoint[] = [
   { method: 'get', path: '/healthz', status: 200, response: null }, // {"status": "ok"}, untyped
   { method: 'get', path: '/me', status: 200, response: 'Me' },
   { method: 'patch', path: '/me/settings', status: 200, response: 'Me' },
+  { method: 'post', path: '/me/reset', status: 200, response: 'Me' }, // scope=start_over
+  { method: 'post', path: '/me/reset', status: 204, response: null }, // scope=delete_all
   { method: 'put', path: '/credentials/openai', status: 200, response: 'PutOpenAIResponse' },
   { method: 'delete', path: '/credentials/openai', status: 204, response: null },
   { method: 'put', path: '/credentials/garmin', status: 200, response: 'PutGarminResponse' },
@@ -225,7 +229,10 @@ describe('contract: endpoints', () => {
     const api = Object.entries(doc.paths)
       .flatMap(([path, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${path}`))
       .sort();
-    const app = ENDPOINTS.map((e) => `${e.method.toUpperCase()} ${PREFIX}${e.path}`).sort();
+    // One operation can be listed once per success status (POST /me/reset: 200 and 204).
+    const app = [
+      ...new Set(ENDPOINTS.map((e) => `${e.method.toUpperCase()} ${PREFIX}${e.path}`)),
+    ].sort();
     expect(app).toEqual(api);
   });
 
@@ -317,6 +324,7 @@ const SHAPES: Record<string, Shape> = {
       'weekly_summary_time',
     ],
   }),
+  ResetRequest: shape<ResetRequest>()({ keys: ['scope'], nullable: [], optional: [] }),
   PutOpenAIRequest: shape<PutOpenAIRequest>()({
     keys: ['api_key', 'model'],
     nullable: [],
@@ -481,6 +489,7 @@ const SHAPES: Record<string, Shape> = {
 /** Request-only models: their optional keys follow `required`. Response models: none optional. */
 const REQUEST_MODELS = new Set([
   'SettingsPatch',
+  'ResetRequest',
   'PutOpenAIRequest',
   'PutGarminRequest',
   'ProfileDataPatch',
@@ -538,22 +547,7 @@ describe('contract: types', () => {
 
   // [where in the snapshot, the TS union's values (compile-time exhaustive)]
   const ENUMS: [string, readonly unknown[]][] = [
-    [
-      'OnboardingState',
-      exactly<OnboardingState>()([
-        'NEW',
-        'LANGUAGE',
-        'DISCLAIMER',
-        'PROFILE',
-        'HEALTH',
-        'CONNECT',
-        'GOAL',
-        'GOAL_CONFIRM',
-        'DOCS',
-        'PLAN_PROPOSED',
-        'ACTIVE',
-      ]),
-    ],
+    ['OnboardingState', exactly<OnboardingState>()(['new', 'chatting', 'active'])],
     ['MeUser.language', exactly<Language>()(['en', 'ru'])],
     ['OpenAIConnection.status', exactly<OpenAIStatus>()(['missing', 'valid', 'invalid'])],
     [
@@ -561,6 +555,7 @@ describe('contract: types', () => {
       exactly<GarminStatus>()(['missing', 'valid', 'invalid', 'expired']),
     ],
     ['SettingsPatch.language', exactly<Language>()(['en', 'ru'])],
+    ['ResetRequest.scope', exactly<ResetScope>()(['start_over', 'delete_all'])],
     ['PutOpenAIResponse.status', exactly<PutOpenAIResponse['status']>()(['valid'])],
     ['PutGarminResponse.status', exactly<PutGarminResponse['status']>()(['valid'])],
     ['UploadAccepted.kind', exactly<UploadKind>()(['activity_import', 'document'])],
@@ -601,6 +596,7 @@ function listOrOne(endpoint: Endpoint): Schema {
   return schema;
 }
 
+/** The first listed (the body-carrying) success response of an operation. */
 const endpoint = (method: Method, path: string) => {
   const found = ENDPOINTS.find((e) => e.method === method && e.path === path);
   if (!found) throw new Error(`unknown endpoint ${method} ${path}`);
@@ -633,6 +629,10 @@ describe('contract: msw mocks answer with contract-shaped bodies', () => {
           method: 'PUT',
           body: { api_key: 'garmin-key-1234', key_expires_at: '2099-01-01' },
         }),
+    ],
+    [
+      endpoint('post', '/me/reset'),
+      () => apiRequest('/me/reset', { method: 'POST', body: { scope: 'start_over' } }),
     ],
     [endpoint('post', '/sync'), () => apiRequest('/sync', { method: 'POST' })],
     [

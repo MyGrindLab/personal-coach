@@ -9,6 +9,7 @@ import { errorText } from '../i18n/errors';
 import { applyLanguage, LANGUAGES } from '../i18n';
 import { detectTimeZone, timeZoneOptions } from '../lib/timezones';
 import { hapticNotify } from '../telegram';
+import { ResetSection } from './settings/ResetSection';
 
 const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', ru: 'Русский' };
 
@@ -173,6 +174,7 @@ export function SettingsPage() {
       <section className="card">
         <SettingsForm user={me.data.user} />
       </section>
+      <ResetSection />
     </div>
   );
 }

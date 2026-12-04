@@ -24,7 +24,7 @@ export function makeMe(overrides: Partial<Me['user']> = {}): Me {
       morning_time: '07:00',
       weekly_summary_enabled: true,
       weekly_summary_time: '19:00',
-      onboarding_state: 'ACTIVE',
+      onboarding_state: 'active',
       training_hold: false,
       ...overrides,
     },

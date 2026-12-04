@@ -1,9 +1,6 @@
 {
   "openapi": "3.1.0",
-  "info": {
-    "title": "Personal Coach API",
-    "version": "0.1.0"
-  },
+  "info": { "title": "Personal Coach API", "version": "0.1.0" },
   "paths": {
     "/api/v1/healthz": {
       "get": {
@@ -14,11 +11,7 @@
         "responses": {
           "200": {
             "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+            "content": { "application/json": { "schema": {} } }
           }
         }
       }
@@ -31,13 +24,7 @@
         "responses": {
           "200": {
             "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Me"
-                }
-              }
-            }
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } }
           }
         }
       }
@@ -49,32 +36,48 @@
         "operationId": "patch_settings_api_v1_me_settings_patch",
         "requestBody": {
           "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SettingsPatch"
-              }
-            }
+            "application/json": { "schema": { "$ref": "#/components/schemas/SettingsPatch" } }
           },
           "required": true
         },
         "responses": {
           "200": {
             "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Me"
-                }
-              }
-            }
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } }
           },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/reset": {
+      "post": {
+        "tags": ["me"],
+        "summary": "Post Reset",
+        "operationId": "post_reset_api_v1_me_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ResetRequest" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } }
+          },
+          "204": { "description": "scope=delete_all: everything was deleted" },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -88,11 +91,7 @@
         "operationId": "put_openai_api_v1_credentials_openai_put",
         "requestBody": {
           "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PutOpenAIRequest"
-              }
-            }
+            "application/json": { "schema": { "$ref": "#/components/schemas/PutOpenAIRequest" } }
           },
           "required": true
         },
@@ -100,20 +99,14 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PutOpenAIResponse"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/PutOpenAIResponse" } }
             }
           },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -123,11 +116,7 @@
         "tags": ["credentials"],
         "summary": "Delete Openai",
         "operationId": "delete_openai_api_v1_credentials_openai_delete",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        }
+        "responses": { "204": { "description": "Successful Response" } }
       }
     },
     "/api/v1/credentials/garmin": {
@@ -137,11 +126,7 @@
         "operationId": "put_garmin_api_v1_credentials_garmin_put",
         "requestBody": {
           "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PutGarminRequest"
-              }
-            }
+            "application/json": { "schema": { "$ref": "#/components/schemas/PutGarminRequest" } }
           },
           "required": true
         },
@@ -149,20 +134,14 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PutGarminResponse"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/PutGarminResponse" } }
             }
           },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -172,11 +151,7 @@
         "tags": ["credentials"],
         "summary": "Delete Garmin",
         "operationId": "delete_garmin_api_v1_credentials_garmin_delete",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        }
+        "responses": { "204": { "description": "Successful Response" } }
       }
     },
     "/api/v1/sync": {
@@ -188,11 +163,7 @@
           "202": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobAccepted"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/JobAccepted" } }
             }
           }
         }
@@ -208,11 +179,7 @@
           "202": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UploadAccepted"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/UploadAccepted" } }
             }
           }
         }
@@ -228,30 +195,21 @@
             "name": "job_id",
             "in": "path",
             "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Job Id"
-            }
+            "schema": { "type": "integer", "title": "Job Id" }
           }
         ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JobOut"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/JobOut" } }
             }
           },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -267,11 +225,7 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProfileOut"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProfileOut" } }
             }
           }
         }
@@ -282,11 +236,7 @@
         "operationId": "patch_profile_api_v1_profile_patch",
         "requestBody": {
           "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProfilePatch"
-              }
-            }
+            "application/json": { "schema": { "$ref": "#/components/schemas/ProfilePatch" } }
           },
           "required": true
         },
@@ -294,20 +244,14 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProfileOut"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProfileOut" } }
             }
           },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -325,9 +269,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ConstraintOut"
-                  },
+                  "items": { "$ref": "#/components/schemas/ConstraintOut" },
                   "type": "array",
                   "title": "Response List Constraints Api V1 Health Constraints Get"
                 }
@@ -347,40 +289,27 @@
             "name": "constraint_id",
             "in": "path",
             "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Constraint Id"
-            }
+            "schema": { "type": "integer", "title": "Constraint Id" }
           }
         ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConstraintPatch"
-              }
-            }
+            "application/json": { "schema": { "$ref": "#/components/schemas/ConstraintPatch" } }
           }
         },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConstraintOut"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/ConstraintOut" } }
             }
           },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -396,11 +325,7 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GoalOut"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/GoalOut" } }
             }
           }
         }
@@ -417,21 +342,13 @@
             "name": "from",
             "in": "query",
             "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "title": "From"
-            }
+            "schema": { "type": "string", "format": "date", "title": "From" }
           },
           {
             "name": "to",
             "in": "query",
             "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "title": "To"
-            }
+            "schema": { "type": "string", "format": "date", "title": "To" }
           }
         ],
         "responses": {
@@ -441,9 +358,7 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PlanSessionOut"
-                  },
+                  "items": { "$ref": "#/components/schemas/PlanSessionOut" },
                   "title": "Response List Plan Sessions Api V1 Plan Sessions Get"
                 }
               }
@@ -453,9 +368,7 @@
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -473,21 +386,13 @@
             "name": "from",
             "in": "query",
             "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "title": "From"
-            }
+            "schema": { "type": "string", "format": "date", "title": "From" }
           },
           {
             "name": "to",
             "in": "query",
             "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "title": "To"
-            }
+            "schema": { "type": "string", "format": "date", "title": "To" }
           }
         ],
         "responses": {
@@ -497,9 +402,7 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DailyMetricOut"
-                  },
+                  "items": { "$ref": "#/components/schemas/DailyMetricOut" },
                   "title": "Response List Daily Metrics Api V1 Metrics Daily Get"
                 }
               }
@@ -509,9 +412,7 @@
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -544,9 +445,7 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/WeeklyLoadOut"
-                  },
+                  "items": { "$ref": "#/components/schemas/WeeklyLoadOut" },
                   "title": "Response List Weekly Load Api V1 Metrics Weekly Load Get"
                 }
               }
@@ -556,9 +455,7 @@
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -588,15 +485,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
               "title": "Before"
             }
           }
@@ -608,9 +497,7 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ActivityOut"
-                  },
+                  "items": { "$ref": "#/components/schemas/ActivityOut" },
                   "title": "Response List Activities Api V1 Activities Get"
                 }
               }
@@ -620,9 +507,7 @@
             "description": "Validation Error",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
             }
           }
@@ -639,11 +524,7 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadinessOut"
-                }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/ReadinessOut" } }
             }
           }
         }
@@ -654,61 +535,20 @@
     "schemas": {
       "ActivityOut": {
         "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "start_time": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Start Time"
-          },
-          "sport": {
-            "type": "string",
-            "title": "Sport"
-          },
+          "id": { "type": "integer", "title": "Id" },
+          "start_time": { "type": "string", "format": "date-time", "title": "Start Time" },
+          "sport": { "type": "string", "title": "Sport" },
           "duration_s": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number" }, { "type": "null" }],
             "title": "Duration S"
           },
           "distance_m": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number" }, { "type": "null" }],
             "title": "Distance M"
           },
-          "avg_hr": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Avg Hr"
-          },
+          "avg_hr": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Avg Hr" },
           "training_load": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number" }, { "type": "null" }],
             "title": "Training Load"
           }
         },
@@ -729,44 +569,20 @@
           "days": {
             "anyOf": [
               {
-                "items": {
-                  "type": "string",
-                  "maxLength": 64,
-                  "minLength": 1
-                },
+                "items": { "type": "string", "maxLength": 64, "minLength": 1 },
                 "type": "array",
                 "maxItems": 7
               },
-              {
-                "type": "null"
-              }
+              { "type": "null" }
             ],
             "title": "Days"
           },
           "minutes": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 1440.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "integer", "maximum": 1440.0, "minimum": 0.0 }, { "type": "null" }],
             "title": "Minutes"
           },
           "preferred_time": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 64, "minLength": 1 }, { "type": "null" }],
             "title": "Preferred Time"
           }
         },
@@ -776,12 +592,8 @@
       },
       "Connections": {
         "properties": {
-          "openai": {
-            "$ref": "#/components/schemas/OpenAIConnection"
-          },
-          "garmin": {
-            "$ref": "#/components/schemas/GarminConnection"
-          }
+          "openai": { "$ref": "#/components/schemas/OpenAIConnection" },
+          "garmin": { "$ref": "#/components/schemas/GarminConnection" }
         },
         "type": "object",
         "required": ["openai", "garmin"],
@@ -803,39 +615,19 @@
       },
       "ConstraintOut": {
         "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/ConstraintKind"
-          },
-          "value": {
-            "title": "Value"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "source": {
-            "$ref": "#/components/schemas/ConstraintSource"
-          },
-          "active": {
-            "type": "boolean",
-            "title": "Active"
-          }
+          "id": { "type": "integer", "title": "Id" },
+          "kind": { "$ref": "#/components/schemas/ConstraintKind" },
+          "value": { "title": "Value" },
+          "description": { "type": "string", "title": "Description" },
+          "source": { "$ref": "#/components/schemas/ConstraintSource" },
+          "active": { "type": "boolean", "title": "Active" }
         },
         "type": "object",
         "required": ["id", "kind", "value", "description", "source", "active"],
         "title": "ConstraintOut"
       },
       "ConstraintPatch": {
-        "properties": {
-          "active": {
-            "type": "boolean",
-            "title": "Active"
-          }
-        },
+        "properties": { "active": { "type": "boolean", "title": "Active" } },
         "additionalProperties": false,
         "type": "object",
         "required": ["active"],
@@ -848,132 +640,30 @@
       },
       "DailyMetricOut": {
         "properties": {
-          "date": {
-            "type": "string",
-            "format": "date",
-            "title": "Date"
-          },
-          "sleep_h": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sleep H"
-          },
+          "date": { "type": "string", "format": "date", "title": "Date" },
+          "sleep_h": { "anyOf": [{ "type": "number" }, { "type": "null" }], "title": "Sleep H" },
           "sleep_score": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
             "title": "Sleep Score"
           },
-          "hrv_avg": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hrv Avg"
-          },
+          "hrv_avg": { "anyOf": [{ "type": "number" }, { "type": "null" }], "title": "Hrv Avg" },
           "hrv_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
             "title": "Hrv Status"
           },
-          "bb_max": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bb Max"
-          },
-          "bb_min": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bb Min"
-          },
+          "bb_max": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Bb Max" },
+          "bb_min": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Bb Min" },
           "resting_hr": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
             "title": "Resting Hr"
           },
           "stress_avg": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
             "title": "Stress Avg"
           },
-          "steps": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps"
-          },
-          "vo2max": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vo2Max"
-          },
-          "weight_kg": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weight Kg"
-          }
+          "steps": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Steps" },
+          "vo2max": { "anyOf": [{ "type": "number" }, { "type": "null" }], "title": "Vo2Max" },
+          "weight_kg": { "anyOf": [{ "type": "number" }, { "type": "null" }], "title": "Weight Kg" }
         },
         "type": "object",
         "required": [
@@ -999,61 +689,21 @@
             "enum": ["missing", "valid", "invalid", "expired"],
             "title": "Status"
           },
-          "last4": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last4"
-          },
+          "last4": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Last4" },
           "key_expires_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
             "title": "Key Expires At"
           },
           "days_left": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
             "title": "Days Left"
           },
           "last_sync_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
             "title": "Last Sync At"
           },
           "last_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
             "title": "Last Error"
           }
         },
@@ -1070,36 +720,13 @@
       },
       "GoalOut": {
         "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "status": {
-            "$ref": "#/components/schemas/GoalStatus"
-          },
-          "sport": {
-            "type": "string",
-            "title": "Sport"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "target": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Target"
-          },
+          "id": { "type": "integer", "title": "Id" },
+          "status": { "$ref": "#/components/schemas/GoalStatus" },
+          "sport": { "type": "string", "title": "Sport" },
+          "description": { "type": "string", "title": "Description" },
+          "target": { "additionalProperties": true, "type": "object", "title": "Target" },
           "assessment": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "additionalProperties": true, "type": "object" }, { "type": "null" }],
             "title": "Assessment"
           }
         },
@@ -1115,9 +742,7 @@
       "HTTPValidationError": {
         "properties": {
           "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
+            "items": { "$ref": "#/components/schemas/ValidationError" },
             "type": "array",
             "title": "Detail"
           }
@@ -1126,38 +751,18 @@
         "title": "HTTPValidationError"
       },
       "JobAccepted": {
-        "properties": {
-          "job_id": {
-            "type": "integer",
-            "title": "Job Id"
-          }
-        },
+        "properties": { "job_id": { "type": "integer", "title": "Job Id" } },
         "type": "object",
         "required": ["job_id"],
         "title": "JobAccepted"
       },
       "JobOut": {
         "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "kind": {
-            "type": "string",
-            "title": "Kind"
-          },
-          "status": {
-            "$ref": "#/components/schemas/JobStatus"
-          },
+          "id": { "type": "integer", "title": "Id" },
+          "kind": { "type": "string", "title": "Kind" },
+          "status": { "$ref": "#/components/schemas/JobStatus" },
           "last_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
             "title": "Last Error"
           }
         },
@@ -1172,12 +777,8 @@
       },
       "Me": {
         "properties": {
-          "user": {
-            "$ref": "#/components/schemas/MeUser"
-          },
-          "connections": {
-            "$ref": "#/components/schemas/Connections"
-          }
+          "user": { "$ref": "#/components/schemas/MeUser" },
+          "connections": { "$ref": "#/components/schemas/Connections" }
         },
         "type": "object",
         "required": ["user", "connections"],
@@ -1185,42 +786,15 @@
       },
       "MeUser": {
         "properties": {
-          "telegram_id": {
-            "type": "integer",
-            "title": "Telegram Id"
-          },
-          "first_name": {
-            "type": "string",
-            "title": "First Name"
-          },
-          "language": {
-            "type": "string",
-            "enum": ["en", "ru"],
-            "title": "Language"
-          },
-          "timezone": {
-            "type": "string",
-            "title": "Timezone"
-          },
-          "morning_time": {
-            "type": "string",
-            "title": "Morning Time"
-          },
-          "weekly_summary_enabled": {
-            "type": "boolean",
-            "title": "Weekly Summary Enabled"
-          },
-          "weekly_summary_time": {
-            "type": "string",
-            "title": "Weekly Summary Time"
-          },
-          "onboarding_state": {
-            "$ref": "#/components/schemas/OnboardingState"
-          },
-          "training_hold": {
-            "type": "boolean",
-            "title": "Training Hold"
-          }
+          "telegram_id": { "type": "integer", "title": "Telegram Id" },
+          "first_name": { "type": "string", "title": "First Name" },
+          "language": { "type": "string", "enum": ["en", "ru"], "title": "Language" },
+          "timezone": { "type": "string", "title": "Timezone" },
+          "morning_time": { "type": "string", "title": "Morning Time" },
+          "weekly_summary_enabled": { "type": "boolean", "title": "Weekly Summary Enabled" },
+          "weekly_summary_time": { "type": "string", "title": "Weekly Summary Time" },
+          "onboarding_state": { "$ref": "#/components/schemas/OnboardingState" },
+          "training_hold": { "type": "boolean", "title": "Training Hold" }
         },
         "type": "object",
         "required": [
@@ -1238,20 +812,9 @@
       },
       "OnboardingState": {
         "type": "string",
-        "enum": [
-          "NEW",
-          "LANGUAGE",
-          "DISCLAIMER",
-          "PROFILE",
-          "HEALTH",
-          "CONNECT",
-          "GOAL",
-          "GOAL_CONFIRM",
-          "DOCS",
-          "PLAN_PROPOSED",
-          "ACTIVE"
-        ],
-        "title": "OnboardingState"
+        "enum": ["new", "chatting", "active"],
+        "title": "OnboardingState",
+        "description": "Chat-first onboarding (design 5.1).\n\n`new`: no valid OpenAI key yet · `chatting`: key connected, no accepted plan ·\n`active`: a plan was accepted (scheduled morning/weekly messages start)."
       },
       "OpenAIConnection": {
         "properties": {
@@ -1260,28 +823,8 @@
             "enum": ["missing", "valid", "invalid"],
             "title": "Status"
           },
-          "last4": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last4"
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          }
+          "last4": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Last4" },
+          "model": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Model" }
         },
         "type": "object",
         "required": ["status", "last4", "model"],
@@ -1289,23 +832,10 @@
       },
       "PlanSessionOut": {
         "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "date": {
-            "type": "string",
-            "format": "date",
-            "title": "Date"
-          },
-          "status": {
-            "$ref": "#/components/schemas/SessionStatus"
-          },
-          "session": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Session"
-          }
+          "id": { "type": "integer", "title": "Id" },
+          "date": { "type": "string", "format": "date", "title": "Date" },
+          "status": { "$ref": "#/components/schemas/SessionStatus" },
+          "session": { "additionalProperties": true, "type": "object", "title": "Session" }
         },
         "type": "object",
         "required": ["id", "date", "status", "session"],
@@ -1314,135 +844,55 @@
       "ProfileDataPatch": {
         "properties": {
           "age": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 100.0,
-                "minimum": 10.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "integer", "maximum": 100.0, "minimum": 10.0 }, { "type": "null" }],
             "title": "Age"
           },
           "sex": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 64, "minLength": 1 }, { "type": "null" }],
             "title": "Sex"
           },
           "height_cm": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 250.0,
-                "minimum": 100.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number", "maximum": 250.0, "minimum": 100.0 }, { "type": "null" }],
             "title": "Height Cm"
           },
           "weight_kg": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 300.0,
-                "minimum": 25.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number", "maximum": 300.0, "minimum": 25.0 }, { "type": "null" }],
             "title": "Weight Kg"
           },
           "sports": {
             "anyOf": [
               {
-                "items": {
-                  "type": "string",
-                  "maxLength": 64,
-                  "minLength": 1
-                },
+                "items": { "type": "string", "maxLength": 64, "minLength": 1 },
                 "type": "array",
                 "maxItems": 20
               },
-              {
-                "type": "null"
-              }
+              { "type": "null" }
             ],
             "title": "Sports"
           },
           "experience": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 64, "minLength": 1 }, { "type": "null" }],
             "title": "Experience"
           },
           "weekly_volume": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WeeklyVolume"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "anyOf": [{ "$ref": "#/components/schemas/WeeklyVolume" }, { "type": "null" }]
           },
           "availability": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Availability"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "anyOf": [{ "$ref": "#/components/schemas/Availability" }, { "type": "null" }]
           },
           "equipment": {
             "anyOf": [
               {
-                "items": {
-                  "type": "string",
-                  "maxLength": 64,
-                  "minLength": 1
-                },
+                "items": { "type": "string", "maxLength": 64, "minLength": 1 },
                 "type": "array",
                 "maxItems": 50
               },
-              {
-                "type": "null"
-              }
+              { "type": "null" }
             ],
             "title": "Equipment"
           },
           "location": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 64, "minLength": 1 }, { "type": "null" }],
             "title": "Location"
           }
         },
@@ -1453,48 +903,17 @@
       },
       "ProfileHealth": {
         "properties": {
-          "injuries": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Injuries"
-          },
+          "injuries": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Injuries" },
           "health_issues": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
             "title": "Health Issues"
           },
           "medications": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
             "title": "Medications"
           },
           "preferences": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
             "title": "Preferences"
           }
         },
@@ -1504,51 +923,19 @@
       "ProfileHealthPatch": {
         "properties": {
           "injuries": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 2000 }, { "type": "null" }],
             "title": "Injuries"
           },
           "health_issues": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 2000 }, { "type": "null" }],
             "title": "Health Issues"
           },
           "medications": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 2000 }, { "type": "null" }],
             "title": "Medications"
           },
           "preferences": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 2000 }, { "type": "null" }],
             "title": "Preferences"
           }
         },
@@ -1558,21 +945,9 @@
       },
       "ProfileOut": {
         "properties": {
-          "data": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Data"
-          },
-          "health": {
-            "$ref": "#/components/schemas/ProfileHealth"
-          },
-          "skipped": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Skipped"
-          }
+          "data": { "additionalProperties": true, "type": "object", "title": "Data" },
+          "health": { "$ref": "#/components/schemas/ProfileHealth" },
+          "skipped": { "items": { "type": "string" }, "type": "array", "title": "Skipped" }
         },
         "type": "object",
         "required": ["data", "health", "skipped"],
@@ -1581,39 +956,19 @@
       "ProfilePatch": {
         "properties": {
           "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProfileDataPatch"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "anyOf": [{ "$ref": "#/components/schemas/ProfileDataPatch" }, { "type": "null" }]
           },
           "health": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProfileHealthPatch"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "anyOf": [{ "$ref": "#/components/schemas/ProfileHealthPatch" }, { "type": "null" }]
           },
           "skipped": {
             "anyOf": [
               {
-                "items": {
-                  "type": "string",
-                  "maxLength": 64,
-                  "minLength": 1
-                },
+                "items": { "type": "string", "maxLength": 64, "minLength": 1 },
                 "type": "array",
                 "maxItems": 50
               },
-              {
-                "type": "null"
-              }
+              { "type": "null" }
             ],
             "title": "Skipped"
           }
@@ -1624,17 +979,8 @@
       },
       "PutGarminRequest": {
         "properties": {
-          "api_key": {
-            "type": "string",
-            "maxLength": 512,
-            "minLength": 8,
-            "title": "Api Key"
-          },
-          "key_expires_at": {
-            "type": "string",
-            "format": "date",
-            "title": "Key Expires At"
-          }
+          "api_key": { "type": "string", "maxLength": 512, "minLength": 8, "title": "Api Key" },
+          "key_expires_at": { "type": "string", "format": "date", "title": "Key Expires At" }
         },
         "additionalProperties": false,
         "type": "object",
@@ -1643,21 +989,9 @@
       },
       "PutGarminResponse": {
         "properties": {
-          "status": {
-            "type": "string",
-            "const": "valid",
-            "title": "Status",
-            "default": "valid"
-          },
-          "last4": {
-            "type": "string",
-            "title": "Last4"
-          },
-          "key_expires_at": {
-            "type": "string",
-            "format": "date",
-            "title": "Key Expires At"
-          }
+          "status": { "type": "string", "const": "valid", "title": "Status", "default": "valid" },
+          "last4": { "type": "string", "title": "Last4" },
+          "key_expires_at": { "type": "string", "format": "date", "title": "Key Expires At" }
         },
         "type": "object",
         "required": ["last4", "key_expires_at"],
@@ -1665,23 +999,9 @@
       },
       "PutOpenAIRequest": {
         "properties": {
-          "api_key": {
-            "type": "string",
-            "maxLength": 512,
-            "minLength": 8,
-            "title": "Api Key"
-          },
+          "api_key": { "type": "string", "maxLength": 512, "minLength": 8, "title": "Api Key" },
           "model": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "maxLength": 64, "minLength": 1 }, { "type": "null" }],
             "title": "Model"
           }
         },
@@ -1692,27 +1012,9 @@
       },
       "PutOpenAIResponse": {
         "properties": {
-          "status": {
-            "type": "string",
-            "const": "valid",
-            "title": "Status",
-            "default": "valid"
-          },
-          "last4": {
-            "type": "string",
-            "title": "Last4"
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          }
+          "status": { "type": "string", "const": "valid", "title": "Status", "default": "valid" },
+          "last4": { "type": "string", "title": "Last4" },
+          "model": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Model" }
         },
         "type": "object",
         "required": ["last4", "model"],
@@ -1720,36 +1022,13 @@
       },
       "ReadinessFactor": {
         "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
+          "name": { "type": "string", "title": "Name" },
           "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number" }, { "type": "string" }, { "type": "null" }],
             "title": "Value"
           },
           "baseline": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number" }, { "type": "string" }, { "type": "null" }],
             "title": "Baseline"
           },
           "effect": {
@@ -1764,31 +1043,15 @@
       },
       "ReadinessOut": {
         "properties": {
-          "date": {
-            "type": "string",
-            "format": "date",
-            "title": "Date"
-          },
-          "score": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Score"
-          },
+          "date": { "type": "string", "format": "date", "title": "Date" },
+          "score": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Score" },
           "label": {
             "type": "string",
             "enum": ["high", "moderate", "low", "unknown"],
             "title": "Label"
           },
           "factors": {
-            "items": {
-              "$ref": "#/components/schemas/ReadinessFactor"
-            },
+            "items": { "$ref": "#/components/schemas/ReadinessFactor" },
             "type": "array",
             "title": "Factors"
           }
@@ -1796,6 +1059,16 @@
         "type": "object",
         "required": ["date", "score", "label", "factors"],
         "title": "ReadinessOut"
+      },
+      "ResetRequest": {
+        "properties": {
+          "scope": { "type": "string", "enum": ["start_over", "delete_all"], "title": "Scope" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["scope"],
+        "title": "ResetRequest",
+        "description": "`POST /me/reset`. `start_over` keeps the account, keys, and Garmin data (200 + `Me`);\n`delete_all` removes everything incl. the account (204)."
       },
       "SessionStatus": {
         "type": "string",
@@ -1805,61 +1078,20 @@
       "SettingsPatch": {
         "properties": {
           "language": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": ["en", "ru"]
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "enum": ["en", "ru"] }, { "type": "null" }],
             "title": "Language"
           },
-          "timezone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timezone"
-          },
+          "timezone": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Timezone" },
           "morning_time": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "time"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "format": "time" }, { "type": "null" }],
             "title": "Morning Time"
           },
           "weekly_summary_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "boolean" }, { "type": "null" }],
             "title": "Weekly Summary Enabled"
           },
           "weekly_summary_time": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "time"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "string", "format": "time" }, { "type": "null" }],
             "title": "Weekly Summary Time"
           }
         },
@@ -1870,15 +1102,8 @@
       },
       "UploadAccepted": {
         "properties": {
-          "job_id": {
-            "type": "integer",
-            "title": "Job Id"
-          },
-          "kind": {
-            "type": "string",
-            "enum": ["activity_import", "document"],
-            "title": "Kind"
-          }
+          "job_id": { "type": "integer", "title": "Job Id" },
+          "kind": { "type": "string", "enum": ["activity_import", "document"], "title": "Kind" }
         },
         "type": "object",
         "required": ["job_id", "kind"],
@@ -1887,34 +1112,14 @@
       "ValidationError": {
         "properties": {
           "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
+            "items": { "anyOf": [{ "type": "string" }, { "type": "integer" }] },
             "type": "array",
             "title": "Location"
           },
-          "msg": {
-            "type": "string",
-            "title": "Message"
-          },
-          "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
-          }
+          "msg": { "type": "string", "title": "Message" },
+          "type": { "type": "string", "title": "Error Type" },
+          "input": { "title": "Input" },
+          "ctx": { "type": "object", "title": "Context" }
         },
         "type": "object",
         "required": ["loc", "msg", "type"],
@@ -1922,32 +1127,12 @@
       },
       "WeeklyLoadOut": {
         "properties": {
-          "week_start": {
-            "type": "string",
-            "format": "date",
-            "title": "Week Start"
-          },
-          "duration_min": {
-            "type": "number",
-            "title": "Duration Min"
-          },
-          "distance_km": {
-            "type": "number",
-            "title": "Distance Km"
-          },
-          "sessions": {
-            "type": "integer",
-            "title": "Sessions"
-          },
+          "week_start": { "type": "string", "format": "date", "title": "Week Start" },
+          "duration_min": { "type": "number", "title": "Duration Min" },
+          "distance_km": { "type": "number", "title": "Distance Km" },
+          "sessions": { "type": "integer", "title": "Sessions" },
           "training_load": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number" }, { "type": "null" }],
             "title": "Training Load"
           }
         },
@@ -1958,29 +1143,11 @@
       "WeeklyVolume": {
         "properties": {
           "hours": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 100.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number", "maximum": 100.0, "minimum": 0.0 }, { "type": "null" }],
             "title": "Hours"
           },
           "km": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 2000.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "anyOf": [{ "type": "number", "maximum": 2000.0, "minimum": 0.0 }, { "type": "null" }],
             "title": "Km"
           }
         },

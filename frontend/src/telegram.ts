@@ -48,6 +48,7 @@ export interface TelegramWebApp {
   ready(): void;
   expand(): void;
   openLink?(url: string): void;
+  close?(): void;
   HapticFeedback?: { notificationOccurred(type: 'error' | 'success' | 'warning'): void };
 }
 
@@ -102,6 +103,16 @@ export function openExternalLink(url: string): void {
     return;
   }
   window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/** True when the app runs inside Telegram and can close itself back to the bot chat. */
+export function canCloseApp(): boolean {
+  return isInTelegram() && typeof getWebApp()?.close === 'function';
+}
+
+/** Closes the Mini App, returning the user to the bot chat. No-op outside Telegram. */
+export function closeApp(): void {
+  if (canCloseApp()) getWebApp()?.close?.();
 }
 
 export function showBackButton(onClick: () => void): () => void {

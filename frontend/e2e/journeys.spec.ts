@@ -212,3 +212,27 @@ test('charts page renders', async ({ page }) => {
   await openApp(page, '/charts');
   await expect(page.getByRole('heading', { name: /Charts|Load|Sleep|HRV/ }).first()).toBeVisible();
 });
+
+// Last on purpose: it clears profile, goal, plan, health notes and documents (keys stay).
+test('start over from Settings: confirm step, then a fresh dashboard and an empty profile', async ({
+  page,
+}) => {
+  await openApp(page, '/settings');
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(
+    page.getByText("Clear all of this and start over? This can't be undone."),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText(/start over\? This can't be undone/)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByRole('button', { name: 'Yes, start over' }).click();
+
+  await expect(page.getByRole('heading', { name: /^Hi, / })).toBeVisible();
+  // The OpenAI key from the connect journey survives, so onboarding goes back to chatting.
+  await expect(page.getByText('Ask the coach for a plan in the chat.')).toBeVisible();
+
+  await page.goto('/#/profile');
+  await expect(page.getByLabel('Age')).toHaveValue('');
+  await expect(page.getByLabel('Injuries')).toHaveValue('');
+});

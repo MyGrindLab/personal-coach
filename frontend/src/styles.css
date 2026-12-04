@@ -324,6 +324,38 @@ textarea {
   flex-wrap: wrap;
 }
 
+.confirm--box {
+  flex-direction: column;
+  align-items: stretch;
+  align-self: stretch;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--secondary-bg-color);
+  border-left: 4px solid var(--button-color);
+}
+
+.confirm--danger {
+  border-left-color: var(--destructive-color);
+}
+
+.confirm__buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reset-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.reset-action + .reset-action {
+  border-top: 1px solid var(--secondary-bg-color);
+  padding-top: 12px;
+}
+
 .key-row {
   display: flex;
   justify-content: space-between;
