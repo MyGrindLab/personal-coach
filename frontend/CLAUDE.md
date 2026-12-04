@@ -21,3 +21,5 @@
 - Tests: colocated `*.test.ts(x)`, vitest + Testing Library + msw (`src/test/setup.ts`, `renderWithProviders` in `src/test/utils.tsx`).
   jsdom limits: recharts' `ResponsiveContainer` must be mocked (see `Charts.test.tsx`); multipart bodies can't be parsed by msw
   in jsdom, so upload tests override the `/uploads` handler.
+- Dev server (`vite.config.ts`): `/api` → `API_PROXY_TARGET`, `/tg` (bot webhook) → `BOT_PROXY_TARGET` (default `bot:8081`);
+  `allowedHosts` = `.trycloudflare.com` + hostnames of `MINI_APP_URL`/`WEBHOOK_BASE_URL` (`src/lib/devHosts.ts`, placeholders ignored).
