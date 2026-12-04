@@ -195,7 +195,8 @@ def test_only_active_unblocked_users_get_anything() -> None:
         JobKind.WEEKLY,
         JobKind.KEY_EXPIRY,
     }
-    assert notif.due_notifications(user(state=OnboardingState.PLAN_PROPOSED), cred, now) == []
+    assert notif.due_notifications(user(state=OnboardingState.CHATTING), cred, now) == []
+    assert notif.due_notifications(user(state=OnboardingState.NEW), cred, now) == []
     blocked = user()
     blocked.bot_blocked_at = now
     assert notif.due_notifications(blocked, cred, now) == []
@@ -242,6 +243,20 @@ async def test_e2e_fake_llm_answers_every_coach_purpose() -> None:
         assert await llm.text([Msg("user", "x")], purpose=purpose)
     reply = await llm.structured([Msg("user", "hi")], ChatReply, purpose=Purpose.CHAT_REPLY)
     assert reply.reply
+    assert reply.intent == "none"
+    wants = await llm.structured(
+        [Msg("user", "make me a plan")], ChatReply, purpose=Purpose.CHAT_REPLY
+    )
+    assert wants.intent == "wants_plan"
+
+
+def test_review_needs_a_connected_coach_not_a_plan() -> None:
+    assert notif.can_review(user(state=OnboardingState.CHATTING))
+    assert notif.can_review(user(state=OnboardingState.ACTIVE))
+    assert not notif.can_review(user(state=OnboardingState.NEW))
+    blocked = user(state=OnboardingState.CHATTING)
+    blocked.bot_blocked_at = at(2026, 12, 13, 19, 0)
+    assert not notif.can_review(blocked)
 
 
 def test_e2e_factory_uses_canned_defaults(monkeypatch: pytest.MonkeyPatch) -> None:

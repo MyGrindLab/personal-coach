@@ -81,3 +81,55 @@ def test_callback_data_fits_telegram_limit() -> None:
         for option in q.options or ("x",):
             assert len(f"q:t:{q.key}:{option}".encode()) <= 64
         assert len(f"pe:{q.key}".encode()) <= 64
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("none", "none"),
+        ("None.", "none"),
+        ("  Nope! ", "none"),
+        ("Нет", "none"),
+        ("ничего", "none"),
+        ("skip", "declined"),
+        ("Пропустить", "declined"),
+        ("rather not", "declined"),
+        ("no injuries but my knee was sore last year", None),
+        ("what about sleep?", None),
+        ("", None),
+    ],
+)
+def test_health_reply_kind(text: str, kind: str | None) -> None:
+    assert profile.health_reply_kind(text) == kind
+
+
+def test_health_status() -> None:
+    from app.db.models import Profile
+
+    row = Profile(user_id=1, data={}, meta={})
+    assert profile.health_status(row) == "unknown"
+    row.data = {"skipped": ["injuries"]}
+    assert profile.health_status(row) == "declined"
+    row.health_enc = {"injuries": "none"}
+    assert profile.health_status(row) == "none"
+    row.health_enc = {"medications": "beta blockers"}
+    assert profile.health_status(row) == "known"
+    assert profile.health_status(None) == "unknown"
+
+
+def test_meta_asked_topics_are_normalized_and_bounded() -> None:
+    from app.db.models import Profile
+
+    row = Profile(user_id=1, data={}, meta={})
+    profile.mark_asked(row, profile.TOPIC_HEALTH)
+    profile.mark_asked(row, "Weekly Volume!")
+    profile.mark_asked(row, "weekly_volume")
+    assert list(profile.asked(row)) == ["health", "weekly_volume"]
+    for n in range(profile.ASKED_MAX + 5):
+        profile.mark_asked(row, f"t{n}")
+    assert len(profile.asked(row)) == profile.ASKED_MAX
+    assert profile.was_asked(row, profile.TOPIC_HEALTH)  # core topics are never evicted
+    profile.set_pending(row, profile.PENDING_PLAN)
+    assert profile.pending(row) == "plan"
+    profile.set_pending(row, None)
+    assert profile.pending(row) is None

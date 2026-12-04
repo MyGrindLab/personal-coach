@@ -60,7 +60,7 @@ async def test_me_defaults(client: httpx.AsyncClient, user: User, auth: dict[str
             "morning_time": "07:00",
             "weekly_summary_enabled": True,
             "weekly_summary_time": "19:00",
-            "onboarding_state": "NEW",
+            "onboarding_state": "new",
             "training_hold": False,
         },
         "connections": {
@@ -231,18 +231,20 @@ async def test_put_openai_rejects_short_key(
     assert "x" not in response.json()["error"]["fields"]["api_key"].split()
 
 
-async def test_openai_key_advances_onboarding_from_connect(
+async def test_openai_key_advances_a_new_user(
     client: httpx.AsyncClient, db: AsyncSession, auth: dict[str, str], fake_llm: FakeLLM
 ) -> None:
-    user = await make_user(db, 1001, onboarding_state=OnboardingState.CONNECT)
+    user = await make_user(db, 1001, onboarding_state=OnboardingState.NEW)
     for _ in range(2):
         await client.put("/api/v1/credentials/openai", headers=auth, json={"api_key": OPENAI_KEY})
     assert len(await _jobs(db, user, JobKind.ONBOARDING_ADVANCE)) == 1
 
 
-async def test_openai_key_outside_connect_does_not_advance(
+async def test_openai_key_for_a_chatting_user_does_not_advance(
     client: httpx.AsyncClient, db: AsyncSession, user: User, auth: dict[str, str], fake_llm: FakeLLM
 ) -> None:
+    user.onboarding_state = OnboardingState.CHATTING
+    await db.flush()
     await client.put("/api/v1/credentials/openai", headers=auth, json={"api_key": OPENAI_KEY})
     assert await _jobs(db, user, JobKind.ONBOARDING_ADVANCE) == []
 

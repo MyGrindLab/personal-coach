@@ -85,8 +85,8 @@ async def put_openai(
 
     meta: dict[str, Any] = {"model": request.model} if request.model else {}
     credential = await _upsert(session, user.id, Provider.OPENAI, secret=request.api_key, meta=meta)
-    if user.onboarding_state is OnboardingState.CONNECT:
-        # The worker sends the next onboarding question (design 5.1, CONNECT).
+    if user.onboarding_state is OnboardingState.NEW:
+        # The worker moves the user to `chatting` and says so in the bot (design 5.1).
         await queue.enqueue_unique(session, JobKind.ONBOARDING_ADVANCE, user_id=user.id)
     await session.commit()
     return PutOpenAIResponse(last4=credential.last4, model=request.model)

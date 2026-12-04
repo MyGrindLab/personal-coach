@@ -28,6 +28,11 @@ class Profile(Base):
     )
     # {injuries, health_issues, medications, preferences}. Reassign to persist changes.
     health_enc: Mapped[dict[str, Any] | None] = mapped_column(EncryptedJSON)
+    # Conversation bookkeeping, never shown to the user: health_asked_at, pending ("plan"),
+    # garmin_suggested_at, asked{topic: iso time}. See `domain.profile` (meta helpers).
+    meta: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
     updated_at: Mapped[datetime] = updated_at_column()
 
 

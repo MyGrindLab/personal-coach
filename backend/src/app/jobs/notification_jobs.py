@@ -7,7 +7,8 @@ Payloads (`user_id` on the job):
 - `key_expiry`: `{"key": "exp:<date>:<n>", "expires": "<YYYY-MM-DD>", "threshold": n}`.
 - `post_workout_review`: `{"activity_id": int}`.
 
-Every handler: skips users who aren't ACTIVE or blocked the bot; claims the
+Every handler: skips users who blocked the bot or aren't eligible (`morning`, `weekly`,
+`key_expiry`: state `active`; `post_workout_review`: not `new` and a valid OpenAI key); claims the
 `sent_notifications` row (see `domain.notifications.claim`) before generating/sending, so a
 second job for the same key is a no-op; sends inside the job's transaction. `NotifyBlocked`
 marks the user and completes the job; a transient `NotifyError` rolls everything back and
@@ -36,6 +37,7 @@ from app.db.models import (
     User,
 )
 from app.domain import notifications as notif
+from app.domain import users as users_domain
 from app.domain.plans import service as plans_service
 from app.garmin.base import GarminError
 from app.garmin.sync import sync_user
@@ -70,12 +72,13 @@ def _payload_date(payload: dict[str, Any]) -> dt.date:
         raise JobPermanentError("invalid key") from exc
 
 
-def _skip(ctx: JobContext, user: User, kind: str) -> bool:
-    """True if nothing may be sent to this user (logged)."""
+def _skip(ctx: JobContext, user: User, kind: str, *, allowed: bool | None = None) -> bool:
+    """True if nothing may be sent to this user (logged). `allowed` overrides the default
+    `notif.can_notify` eligibility."""
     if ctx.notifier is None:
         log.warning("notify.disabled", user_id=user.id, kind=kind)
         return True
-    if not notif.can_notify(user):
+    if not (notif.can_notify(user) if allowed is None else allowed):
         log.info(
             "notify.skipped",
             user_id=user.id,
@@ -263,7 +266,8 @@ def _activity_id(payload: dict[str, Any]) -> int:
 async def handle_post_workout_review(ctx: JobContext, session: AsyncSession, job: Job) -> None:
     user = await _user(session, job)
     activity_id = _activity_id(job.payload or {})
-    if _skip(ctx, user, "review"):
+    eligible = notif.can_review(user) and await users_domain.openai_ready(session, user.id)
+    if _skip(ctx, user, "review", allowed=eligible):
         return
     if user.training_hold:
         log.info("review.skipped_hold", user_id=user.id)

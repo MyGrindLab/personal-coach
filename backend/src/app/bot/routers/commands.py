@@ -11,7 +11,7 @@ from app.api.services.me import garmin_status, user_today
 from app.bot.send import send_replies
 from app.coach import service as coach
 from app.db.models import Credential, JobKind, Provider, User
-from app.domain import onboarding
+from app.domain import onboarding, reset
 from app.domain.replies import Reply, mini_app_button, with_rows
 from app.i18n import t
 from app.jobs import queue
@@ -39,7 +39,7 @@ async def cmd_language(message: Message, bot: Bot, lang: str) -> None:
             Button(t("common.languages.ru", lang), callback_data=f"{LANGUAGE_CALLBACK_PREFIX}ru"),
         ]
     ]
-    await _send(bot, message, [Reply(t("onboarding.choose_language", lang), buttons)])
+    await _send(bot, message, [Reply(t("bot.choose_language", lang), buttons)])
 
 
 async def cmd_settings(message: Message, bot: Bot, lang: str) -> None:
@@ -61,12 +61,7 @@ async def cmd_plan(message: Message, bot: Bot, session: AsyncSession, user: User
 
 
 async def cmd_today(message: Message, bot: Bot, session: AsyncSession, user: User) -> None:
-    if onboarding.in_setup(user):
-        replies = [Reply(t("bot.finish_setup", str(user.language)))]
-        replies += await onboarding.resume(session, user)
-    else:
-        replies = [onboarding.from_coach(await coach.today_message(session, user))]
-    await _send(bot, message, replies)
+    await _send(bot, message, [onboarding.from_coach(await coach.today_message(session, user))])
 
 
 async def cmd_checkin(message: Message, bot: Bot, session: AsyncSession, user: User) -> None:
@@ -93,6 +88,10 @@ async def cmd_clearhold(message: Message, bot: Bot, session: AsyncSession, user:
     await _send(bot, message, [onboarding.from_coach(await coach.clear_hold(session, user))])
 
 
+async def cmd_reset(message: Message, bot: Bot, user: User) -> None:
+    await _send(bot, message, [reset.prompt(user)])
+
+
 def build_router() -> Router:
     router = Router(name="commands")
     router.message.register(cmd_start, CommandStart())
@@ -106,4 +105,5 @@ def build_router() -> Router:
     router.message.register(cmd_checkin, Command("checkin"))
     router.message.register(cmd_sync, Command("sync"))
     router.message.register(cmd_clearhold, Command("clearhold"))
+    router.message.register(cmd_reset, Command("reset"))
     return router

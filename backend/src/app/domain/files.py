@@ -2,8 +2,8 @@
 
 `.fit/.gpx/.tcx/.csv/.zip` → `activity_import`; `.pdf/.png/.jpg/.jpeg/.txt` (and photos)
 → `document`. Telegram lets bots download at most 20 MB; bigger files go through the Mini
-App Upload page. A document sent during setup before the OpenAI key exists is enqueued
-deferred and released at the CONNECT exit (`onboarding.finish_connect`).
+App Upload page. A document sent by a `new` user (no valid OpenAI key yet) is enqueued
+deferred and released once the key is connected (`onboarding.activate`).
 """
 
 from __future__ import annotations
@@ -17,13 +17,12 @@ from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.db.models import Job, JobKind, OnboardingState, User
+from app.db.models import Job, JobKind, User
 from app.domain import onboarding
 from app.domain import users as users_domain
 from app.domain.replies import Reply, mini_app_button, with_rows
 from app.i18n import t
 from app.jobs import queue
-from app.notify.base import Button
 from app.uploads import MIME_BY_EXTENSION, UploadKindName, extension_of, safe_filename, upload_kind
 
 TELEGRAM_DOWNLOAD_LIMIT_BYTES = 20 * 1024 * 1024
@@ -95,7 +94,7 @@ async def enqueue(
             session, JobKind.ACTIVITY_IMPORT, user_id=user.id, payload=payload
         )
         return Queued(job, deferred=False)
-    deferred = onboarding.in_setup(user) and not await users_domain.openai_ready(session, user.id)
+    deferred = onboarding.is_new(user) and not await users_domain.openai_ready(session, user.id)
     if deferred:
         payload["deferred"] = True
     job = await queue.enqueue(
@@ -116,11 +115,7 @@ def queued_reply(user: User, incoming: Incoming, queued: Queued) -> Reply:
         key = "bot.files.document_deferred"
     else:
         key = "bot.files.document_queued"
-    text = t(key, lang, filename=incoming.filename)
-    if user.onboarding_state is OnboardingState.DOCS:
-        text += "\n" + t("bot.docs.more", lang)
-        return Reply(text, [[Button(t("bot.docs.done", lang), callback_data="ob:docs")]])
-    return Reply(text)
+    return Reply(t(key, lang, filename=incoming.filename))
 
 
 def too_big_reply(user: User) -> Reply:

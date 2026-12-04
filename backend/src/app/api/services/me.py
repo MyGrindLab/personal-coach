@@ -1,4 +1,4 @@
-"""`GET /me` and `PATCH /me/settings`: the user plus connection statuses."""
+"""`GET /me`, `PATCH /me/settings`, `POST /me/reset`: the user plus connection statuses."""
 
 from __future__ import annotations
 
@@ -15,10 +15,12 @@ from app.api.schemas import (
     Me,
     MeUser,
     OpenAIConnection,
+    ResetScope,
     SettingsPatch,
     format_time,
 )
 from app.db.models import Credential, CredentialStatus, Language, Provider, SyncState, User
+from app.domain import reset as reset_domain
 
 
 def user_zone(user: User) -> ZoneInfo:
@@ -131,4 +133,18 @@ async def update_settings(session: AsyncSession, user: User, patch: SettingsPatc
     if patch.weekly_summary_time is not None:
         user.weekly_summary_time = patch.weekly_summary_time
     await session.commit()
+    return await build_me(session, user)
+
+
+async def reset(session: AsyncSession, user: User, scope: ResetScope) -> Me | None:
+    """Start over (returns the fresh `Me`) or delete everything (returns None). One
+    transaction; upload files are removed after the commit."""
+    if scope == "delete_all":
+        result = await reset_domain.delete_user_data(session, user)
+        await session.commit()
+        reset_domain.remove_files(result)
+        return None
+    result = await reset_domain.start_over(session, user)
+    await session.commit()
+    reset_domain.remove_files(result)
     return await build_me(session, user)

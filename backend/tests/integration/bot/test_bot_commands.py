@@ -27,6 +27,7 @@ from app.domain.plans import service as plans_service
 from app.domain.plans.schema import Plan as PlanBody
 from app.llm.base import Purpose
 from app.llm.fake import FakeLLM
+from tests.chat import chat_json
 from tests.integration.bot.conftest import (
     ADMIN_ID,
     ALLOWED_ID,
@@ -95,7 +96,7 @@ async def test_admin_invites_and_invitee_can_start(harness: BotHarness) -> None:
     assert "Usage" in harness.last_text()
 
     await harness.send("/start", uid=777)
-    assert (await harness.user(777)).onboarding_state is S.DISCLAIMER
+    assert (await harness.user(777)).onboarding_state is S.NEW
 
 
 async def test_non_admin_cannot_invite(harness: BotHarness) -> None:
@@ -149,17 +150,16 @@ async def test_checkin_command_then_text(harness: BotHarness, fake_llm: FakeLLM)
     user = await make_user(harness.db)
     fake_llm.respond(
         Purpose.CHAT_REPLY,
-        {
-            "reply": "Noted. Keep today easy.",
-            "checkin": {
+        chat_json(
+            "Noted. Keep today easy.",
+            checkin={
                 "fatigue": 6,
                 "soreness": None,
                 "mood": None,
                 "sleep_quality": None,
                 "pain_locations": [],
             },
-            "plan_change_request": False,
-        },
+        ),
     )
     await harness.send("/checkin")
     assert "How do you feel" in harness.last_text()
@@ -172,20 +172,18 @@ async def test_checkin_command_then_text(harness: BotHarness, fake_llm: FakeLLM)
 
 async def test_active_free_text_goes_to_chat(harness: BotHarness, fake_llm: FakeLLM) -> None:
     await make_user(harness.db)
-    fake_llm.respond(
-        Purpose.CHAT_REPLY,
-        {"reply": "Swap it for a rest day.", "checkin": None, "plan_change_request": True},
-    )
+    fake_llm.respond(Purpose.CHAT_REPLY, chat_json("Swap it for a rest day."))
     await harness.send("Can I skip tomorrow?")
-    assert harness.last_text() == "Swap it for a rest day."
-    assert harness.callbacks() == ["ob:pc"]
+    assert harness.texts() == ["Swap it for a rest day."]
+    assert harness.callbacks() == []
 
 
-async def test_today_during_setup_resumes(harness: BotHarness) -> None:
-    await make_user(harness.db, state=S.DOCS, openai=False)
+async def test_today_and_checkin_work_before_a_plan(harness: BotHarness) -> None:
+    await make_user(harness.db, state=S.NEW, openai=False)
     await harness.send("/today")
-    assert "finish the setup" in harness.texts()[0]
-    assert "ob:docs" in harness.callbacks()
+    assert "finish the setup" not in harness.last_text()
+    await harness.send("/checkin")
+    assert "How do you feel" in harness.last_text()
 
 
 # --- plan / exercises / hold ------------------------------------------------------------
@@ -318,11 +316,31 @@ async def test_profile_edit_cancel(harness: BotHarness) -> None:
     assert harness.last_text() == "No changes."
 
 
-async def test_profile_during_interview_resumes_question(harness: BotHarness) -> None:
-    await make_user(harness.db, state=S.PROFILE, step="sex", openai=False)
+async def test_profile_edit_works_without_a_key(harness: BotHarness) -> None:
+    """/profile is a one-off ask the user chose: allowed in every state, no LLM."""
+    user = await make_user(harness.db, state=S.NEW, openai=False)
     await harness.send("/profile")
-    assert "Answer the current question first" in harness.texts()[0]
+    assert "pe:sex" in harness.callbacks()
+    await harness.press("pe:sex")
     assert "q:c:sex:male" in harness.callbacks()
+    await harness.press("q:c:sex:male")
+    profile = await harness.db.get(Profile, user.id)
+    assert profile is not None
+    assert profile.data["sex"] == "male"
+    assert "Saved. Sex: Male" in harness.last_text()
+
+
+async def test_multiselect_edit_toggles_in_place(harness: BotHarness) -> None:
+    user = await make_user(harness.db)
+    await harness.press("pe:sports")
+    await harness.press("q:t:sports:running")
+    await harness.press("q:t:sports:cycling")
+    await harness.press("q:t:sports:running")
+    assert len(harness.edits()) == 3
+    await harness.press("q:d:sports")
+    profile = await harness.db.get(Profile, user.id)
+    assert profile is not None
+    assert profile.data["sports"] == ["cycling"]
 
 
 # --- files ------------------------------------------------------------------------------

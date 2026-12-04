@@ -88,7 +88,9 @@ async def sync_tick(session: AsyncSession, now: datetime) -> int:
 
 async def notify_tick(session: AsyncSession, now: datetime) -> int:
     """Enqueue due `morning` / `weekly` / `key_expiry` jobs (rules in
-    `domain.notifications`). One job per (user, kind, key): skipped if one was already
+    `domain.notifications`) for `active` users (an accepted plan) who haven't blocked the
+    bot; `chatting` users get only post-workout reviews, enqueued by the sync/import.
+    One job per (user, kind, key): skipped if one was already
     enqueued (in any status) or the notification was already sent. The handlers claim the
     `sent_notifications` row too, so a duplicate job can never send twice."""
     rows = await session.execute(

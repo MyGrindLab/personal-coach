@@ -17,17 +17,15 @@ class Language(enum.StrEnum):
 
 
 class OnboardingState(enum.StrEnum):
-    NEW = "NEW"
-    LANGUAGE = "LANGUAGE"
-    DISCLAIMER = "DISCLAIMER"
-    PROFILE = "PROFILE"
-    HEALTH = "HEALTH"
-    CONNECT = "CONNECT"
-    GOAL = "GOAL"
-    GOAL_CONFIRM = "GOAL_CONFIRM"
-    DOCS = "DOCS"
-    PLAN_PROPOSED = "PLAN_PROPOSED"
-    ACTIVE = "ACTIVE"
+    """Chat-first onboarding (design 5.1).
+
+    `new`: no valid OpenAI key yet · `chatting`: key connected, no accepted plan ·
+    `active`: a plan was accepted (scheduled morning/weekly messages start).
+    """
+
+    NEW = "new"
+    CHATTING = "chatting"
+    ACTIVE = "active"
 
 
 class User(Base):

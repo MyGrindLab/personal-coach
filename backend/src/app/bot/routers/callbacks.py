@@ -1,5 +1,6 @@
-"""Inline buttons: onboarding/profile (`ob:`, `q:`, `pe:`), language (`lang:`), exercise
-explanations (`ex:<exercise_key>`), and the training-hold clear (`hold:clear`)."""
+"""Inline buttons: goal/plan/profile (`ob:`, `q:`, `pe:`), language (`lang:`), exercise
+explanations (`ex:<exercise_key>`), the training-hold clear (`hold:clear`), and the
+`/reset` confirmation (`rs:`)."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from app.bot.send import send_replies
 from app.coach import render
 from app.coach import service as coach
 from app.db.models import Language, User
-from app.domain import onboarding
+from app.domain import onboarding, reset
 from app.domain.replies import Reply
 from app.i18n import t
 
@@ -60,6 +61,16 @@ async def on_hold_clear(
     await send_replies(bot, callback.from_user.id, replies)
 
 
+async def on_reset(callback: CallbackQuery, bot: Bot, session: AsyncSession, user: User) -> None:
+    await callback.answer()
+    chat_id = callback.from_user.id
+    outcome = await reset.on_callback(session, user, callback.data or "")
+    if outcome.result is not None:
+        await session.commit()  # one transaction; files go only once the rows are gone
+        reset.remove_files(outcome.result)
+    await send_replies(bot, chat_id, outcome.replies)
+
+
 async def on_unknown(callback: CallbackQuery) -> None:
     await callback.answer()
 
@@ -70,5 +81,6 @@ def build_router() -> Router:
     router.callback_query.register(on_language, F.data.startswith(LANGUAGE_CALLBACK_PREFIX))
     router.callback_query.register(on_exercise, F.data.startswith(render.EXERCISE_CALLBACK_PREFIX))
     router.callback_query.register(on_hold_clear, F.data == render.HOLD_CLEAR_CALLBACK)
+    router.callback_query.register(on_reset, F.data.startswith(reset.CALLBACK_PREFIX))
     router.callback_query.register(on_unknown)
     return router

@@ -38,9 +38,33 @@ HOLD_RULE = (
 
 TASKS: dict[Purpose, str] = {
     Purpose.CHAT_REPLY: (
-        "Answer the athlete's last message. Fill `checkin` only if they described how they feel "
-        "today (fatigue, soreness, mood, sleep, pain), else null. Set `plan_change_request` to "
-        "true only if they ask to change the plan."
+        "Answer the athlete's last message: first answer exactly what was asked.\n"
+        "Conversation rules:\n"
+        "- This is a chat, not a questionnaire. Ask at most ONE short follow-up question, and "
+        "only when the missing fact materially changes your advice; otherwise answer with what "
+        "you have and state the assumption in a few words.\n"
+        "- Never ask for anything already in the context (Profile, Goal, health notes), listed "
+        "under 'Already asked', or listed under 'Declined'.\n"
+        "- Suggest connecting Garmin (in the app) at most once, only when relevant (they talk "
+        "about their workouts, runs, sleep, or recovery) and the notes say Garmin is not "
+        "connected and not suggested yet.\n"
+        "Fields:\n"
+        "- `checkin`: only if they described how they feel today (fatigue, soreness, mood, "
+        "sleep, pain), else null.\n"
+        "- `profile_updates`: only facts the athlete explicitly stated in THIS message (age, "
+        "sex, height, weight, sports, experience, weekly volume, training days as mon..sun, "
+        "minutes per session, equipment, location, injuries, health issues, medications, "
+        "preferences). Null for anything not stated; never guess or infer. List fields: the "
+        "full updated list. Null if nothing was stated.\n"
+        "- `intent`: `wants_plan` if they ask for a training plan or program; `sets_goal` if "
+        "they state a concrete goal to train for (event, distance, time, weight, reps, date); "
+        "`plan_change` if they ask to change their plan or its sessions; else `none`. For any "
+        "intent other than `none` keep `reply` to one short line without a question: the app "
+        "follows up with the goal assessment or the plan.\n"
+        "- `asked_topic`: the snake_case topic of your one follow-up question (a profile field "
+        "key such as weekly_volume, or e.g. sleep), else null.\n"
+        "- `declined_topics`: profile field keys the athlete just refused to share, else [].\n"
+        "- `mentioned_garmin`: true only if `reply` suggests connecting Garmin."
     ),
     Purpose.GOAL_ASSESSMENT: (
         "Assess the athlete's goal against their profile, history, and constraints. Parse it into "
@@ -107,8 +131,20 @@ WEEK_TASK = (
 CHECKIN_TASK = (
     "This is the athlete's daily check-in. Fill `checkin` from it (null for anything not "
     "mentioned). `reply`: one or two lines — acknowledge in numbers and say what it means for "
-    "today's session. `plan_change_request`: false unless they ask to change the plan."
+    "today's session. `intent`: `plan_change` only if they ask to change the plan, else "
+    "`none`. `profile_updates`: null. `asked_topic`: null. `declined_topics`: []. "
+    "`mentioned_garmin`: false."
 )
+
+HEALTH_UNKNOWN_NOTE = (
+    "Health: unknown (the athlete didn't share injuries or health issues). Use conservative "
+    "intensity: mostly HR zone 1-2 / RPE <= 6, no maximal efforts, build volume gradually."
+)
+HEALTH_NONE_NOTE = (
+    "Health: the athlete reports no injuries or health issues, but nothing was assessed: start "
+    "at conservative intensity (mostly HR zone 1-2 / RPE <= 6) and progress gradually."
+)
+NO_GOAL_NOTE = "No goal is set: build a general fitness plan from the profile."
 
 
 def system_prompt(lang: str, *, hold: bool) -> str:

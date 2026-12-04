@@ -1,5 +1,7 @@
-"""Free text: onboarding answers before ACTIVE, `coach.chat_reply` in ACTIVE (the coach runs
-the red-flag guard). Unknown commands and other content get a short hint."""
+"""Free text → `domain.onboarding.on_text` (a pending /profile edit, /checkin, /goal or plan
+change answer; otherwise the coach chat, which runs the red-flag guard first). Without a
+valid OpenAI key the user gets a "connect your key" reply. Unknown commands and other
+content get a short hint."""
 
 from __future__ import annotations
 

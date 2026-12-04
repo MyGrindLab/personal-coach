@@ -1,8 +1,12 @@
-"""Profile interview: declarative questions, deterministic parsing (no LLM), storage.
+"""Profile facts: declarative fields, chat-extracted updates, `/profile` edits, storage.
 
-Non-sensitive answers go to `profiles.data` (shape in design 3); health answers go to the
-encrypted `profiles.health_enc` and through the red-flag guard. Skips are recorded in
-`profiles.data.skipped` by question key. Functions only flush; the caller commits.
+Facts arrive two ways: `ProfileUpdates` extracted by the coach from free chat (only what the
+athlete said explicitly), and the `/profile` single-field edit (deterministic parsing, no
+LLM). Non-sensitive values go to `profiles.data` (shape in design 3); health values go to the
+encrypted `profiles.health_enc` and through the red-flag guard. Skips/declines are recorded
+in `profiles.data.skipped` by field key. `profiles.meta` holds conversation bookkeeping
+(what the coach already asked, a pending plan request) so it never nags.
+Functions only flush; the caller commits.
 """
 
 from __future__ import annotations
@@ -11,8 +15,10 @@ import enum
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Literal
 
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Profile, SafetySource, User
@@ -99,10 +105,6 @@ CB_CANCEL = "q:x"
 
 def question(key: str) -> Question | None:
     return BY_KEY.get(key)
-
-
-def index_of(key: str) -> int:
-    return QUESTIONS.index(BY_KEY[key])
 
 
 # --- storage --------------------------------------------------------------------------
@@ -332,7 +334,13 @@ class Answered:
 
 
 async def store_answer(
-    session: AsyncSession, user: User, profile: Profile, q: Question, value: Any
+    session: AsyncSession,
+    user: User,
+    profile: Profile,
+    q: Question,
+    value: Any,
+    *,
+    source: SafetySource = SafetySource.ONBOARDING,
 ) -> Answered:
     """Store a parsed answer. Health text runs through the red-flag guard (hold + event)."""
     flags: tuple[str, ...] = ()
@@ -340,7 +348,7 @@ async def store_answer(
     if q.health:
         changed = get_value(profile, q) != value
         if isinstance(value, str) and value != NONE_OPTION:
-            flags = await safety.guard(session, user, value, SafetySource.ONBOARDING)
+            flags = await safety.guard(session, user, value, source)
     _set_value(profile, q, value)
     _mark_skipped(profile, q.key, False)
     await session.flush()
@@ -467,13 +475,12 @@ def keyboard(q: Question, profile: Profile, lang: str, *, editing: bool) -> Keyb
     return rows
 
 
-def ask_text(q: Question, lang: str, *, progress: tuple[int, int] | None = None) -> str:
-    prefix = t("bot.q.progress", lang, n=progress[0], total=progress[1]) if progress else ""
-    return prefix + t(f"bot.q.{q.key}.ask", lang)
+def ask_text(q: Question, lang: str) -> str:
+    return t(f"bot.q.{q.key}.ask", lang)
 
 
 def hint(q: Question, lang: str) -> str:
-    return t("onboarding.invalid_answer", lang, hint=t(f"bot.q.{q.key}.hint", lang))
+    return t("bot.profile.invalid_answer", lang, hint=t(f"bot.q.{q.key}.hint", lang))
 
 
 def view_text(profile: Profile | None, lang: str) -> str:
@@ -490,3 +497,271 @@ def view_text(profile: Profile | None, lang: str) -> str:
 def edit_keyboard(lang: str) -> Keyboard:
     buttons = [Button(label(q, lang), callback_data=f"pe:{q.key}") for q in QUESTIONS]
     return _rows(buttons, 2)
+
+
+# --- chat-extracted updates -------------------------------------------------------------
+
+Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+class ProfileUpdates(BaseModel):
+    """Facts the athlete stated explicitly in their last message (LLM output, strict: every
+    field present, null when not stated). Never guesses or inferences."""
+
+    age: int | None = Field(description="years")
+    sex: Literal["male", "female"] | None
+    height_cm: float | None
+    weight_kg: float | None
+    sports: list[str] | None = Field(
+        description="full updated list of sports, English lowercase (e.g. running, cycling)"
+    )
+    experience: Literal["beginner", "intermediate", "advanced"] | None = Field(
+        description="beginner < 1 year of regular training, intermediate 1-3, advanced > 3"
+    )
+    weekly_volume_hours: float | None = Field(description="current training hours per week")
+    weekly_volume_km: float | None = Field(description="current km per week")
+    availability_days: list[Day] | None = Field(description="days they can train")
+    availability_minutes: int | None = Field(description="minutes available per session")
+    equipment: list[str] | None = Field(
+        description="full updated list, English lowercase (e.g. dumbbells, treadmill)"
+    )
+    location: Literal["home", "gym", "outdoors", "mixed"] | None
+    injuries: str | None = Field(description="current or past injuries, in their words")
+    health_issues: str | None = Field(description="health conditions, in their words")
+    medications: str | None = Field(description="medications or doctor's exercise limits")
+    preferences: str | None = Field(description="likes/dislikes, preferred time of day")
+    no_health_issues: bool | None = Field(
+        description="true only if they explicitly said they have no injuries or health issues"
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Applied:
+    changed: tuple[str, ...] = ()
+    red_flags: tuple[str, ...] = ()
+    health_changed: bool = False
+
+
+_SIMPLE_KEYS = ("age", "sex", "height_cm", "weight_kg", "experience", "location")
+_LIST_KEYS = ("sports", "equipment")
+
+
+def _clean_simple(q: Question, value: Any) -> Any:
+    """Validate one scalar update against the field's rules; None = drop it."""
+    if q.kind is QType.INT:
+        whole = round(float(value))
+        return whole if q.low <= whole <= q.high else None
+    if q.kind is QType.FLOAT:
+        number = float(value)
+        if q.key == "height_cm" and number < 3:  # metres
+            number *= 100
+        return round(number, 1) if q.low <= number <= q.high else None
+    return value if value in q.options else None
+
+
+def _clean_list(q: Question, items: Sequence[str], lang: str) -> list[str] | None:
+    out: list[str] = []
+    for item in items:
+        token = " ".join(str(item).split())
+        if not token:
+            continue
+        out.append(_option_from_text(q, token, lang) or token.lower()[:LABEL_MAX_LEN])
+    unique = list(dict.fromkeys(out))[:LIST_MAX_ITEMS]
+    return unique or None
+
+
+def _non_health_changes(profile: Profile, updates: ProfileUpdates, lang: str) -> dict[str, Any]:
+    changes: dict[str, Any] = {}
+    for key in _SIMPLE_KEYS:
+        raw = getattr(updates, key)
+        if raw is not None:
+            value = _clean_simple(BY_KEY[key], raw)
+            if value is not None:
+                changes[key] = value
+    for key in _LIST_KEYS:
+        raw_list = getattr(updates, key)
+        if raw_list:
+            cleaned = _clean_list(BY_KEY[key], raw_list, lang)
+            if cleaned is not None:
+                changes[key] = cleaned
+    hours, km = updates.weekly_volume_hours, updates.weekly_volume_km
+    if (hours is not None and 0 <= hours <= 100) or (km is not None and 0 <= km <= 2000):
+        current = get_value(profile, BY_KEY["weekly_volume"]) or {}
+        volume = {"hours": current.get("hours"), "km": current.get("km")}
+        if hours is not None and 0 <= hours <= 100:
+            volume["hours"] = round(float(hours), 2)
+        if km is not None and 0 <= km <= 2000:
+            volume["km"] = round(float(km), 1)
+        changes["weekly_volume"] = volume
+    if updates.availability_days:
+        changes["availability_days"] = [d for d in DAYS if d in set(updates.availability_days)]
+    minutes = updates.availability_minutes
+    if minutes is not None and 10 <= minutes <= 600:
+        changes["availability_minutes"] = int(minutes)
+    return changes
+
+
+async def apply_updates(
+    session: AsyncSession,
+    user: User,
+    profile: Profile,
+    updates: ProfileUpdates,
+    *,
+    source: SafetySource = SafetySource.CHAT,
+) -> Applied:
+    """Merge chat-extracted facts. Invalid values are dropped. Health text goes to
+    `health_enc` and through the red-flag guard once (one safety event for the message)."""
+    lang = str(user.language)
+    changes = _non_health_changes(profile, updates, lang)
+    health: dict[str, str] = {}
+    for q in HEALTH_QUESTIONS:
+        raw = getattr(updates, q.key)
+        text = " ".join(str(raw).split())[:TEXT_MAX_LEN] if raw else ""
+        if text and text != get_value(profile, q):
+            health[q.key] = text
+    if updates.no_health_issues:
+        for key in ("injuries", "health_issues"):
+            if key not in health and not get_value(profile, BY_KEY[key]):
+                health[key] = NONE_OPTION
+    flags: tuple[str, ...] = ()
+    guarded = "\n".join(v for v in health.values() if v != NONE_OPTION)
+    if guarded:
+        flags = await safety.guard(session, user, guarded, source)
+    for key, value in {**changes, **health}.items():
+        q = BY_KEY[key]
+        if get_value(profile, q) == value:
+            continue
+        _set_value(profile, q, value)
+        _mark_skipped(profile, key, False)
+    changed = tuple(k for k in (*changes, *health))
+    if changed:
+        await session.flush()
+    return Applied(changed=changed, red_flags=flags, health_changed=bool(health))
+
+
+# --- health status ----------------------------------------------------------------------
+
+HealthStatus = Literal["known", "none", "declined", "unknown"]
+
+
+def health_status(profile: Profile | None) -> HealthStatus:
+    """known: some health text · none: the athlete said there's nothing · declined: they
+    skipped it · unknown: never told."""
+    if profile is None:
+        return "unknown"
+    if has_health_text(profile):
+        return "known"
+    health = profile.health_enc or {}
+    if any(health.get(k) == NONE_OPTION for k in ("injuries", "health_issues")):
+        return "none"
+    if is_skipped(profile, "injuries") or is_skipped(profile, "health_issues"):
+        return "declined"
+    return "unknown"
+
+
+_NONE_ANSWER = re.compile(
+    r"^(none|no|nope|nothing|no injuries|nothing to report|all good|i'?m healthy|healthy|"
+    r"нет|неа|ничего|нету|никаких|все хорошо|всё хорошо|здоров|здорова)$"
+)
+_SKIP_ANSWER = re.compile(
+    r"^(skip|pass|rather not|prefer not to say|i'?d rather not|"
+    r"пропустить|пропусти|пропуск|не скажу|не хочу|не хочу говорить)$"
+)
+
+
+def health_reply_kind(text: str) -> Literal["none", "declined"] | None:
+    """A bare "none" / "skip" answer to the one-time health question (RU/EN)."""
+    normalized = re.sub(r"[\s.!,'\"«»“”]+$", "", " ".join(text.lower().split())).strip("'\"«“ ")
+    normalized = normalized.replace("’", "'")
+    if _NONE_ANSWER.match(normalized):
+        return "none"
+    if _SKIP_ANSWER.match(normalized):
+        return "declined"
+    return None
+
+
+async def record_health_reply(
+    session: AsyncSession, profile: Profile, kind: Literal["none", "declined"]
+) -> None:
+    """A "none" answer stores injuries/health_issues = none; "skip" marks both skipped."""
+    for key in ("injuries", "health_issues"):
+        q = BY_KEY[key]
+        if get_value(profile, q):
+            continue
+        if kind == "none":
+            _set_value(profile, q, NONE_OPTION)
+            _mark_skipped(profile, key, False)
+        else:
+            _mark_skipped(profile, key, True)
+    await session.flush()
+
+
+# --- meta (conversation bookkeeping) ----------------------------------------------------
+
+PENDING_PLAN = "plan"
+TOPIC_GOAL = "goal"
+TOPIC_HEALTH = "health"
+TOPIC_GARMIN = "garmin"
+CORE_TOPICS = frozenset({TOPIC_GOAL, TOPIC_HEALTH, TOPIC_GARMIN})  # never evicted
+TOPIC_MAX_LEN = 40
+ASKED_MAX = 30
+
+
+def _meta(profile: Profile) -> dict[str, Any]:
+    return dict(profile.meta or {})
+
+
+def asked(profile: Profile) -> dict[str, str]:
+    raw = _meta(profile).get("asked")
+    return {str(k): str(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+
+
+def was_asked(profile: Profile, topic: str) -> bool:
+    return topic in asked(profile)
+
+
+def mark_asked(profile: Profile, topic: str, now: datetime | None = None) -> None:
+    """Remember that the coach asked about (or suggested) `topic`; reassigns the JSON."""
+    topic = re.sub(r"[^a-z0-9_]+", "_", topic.strip().lower())[:TOPIC_MAX_LEN].strip("_")
+    if not topic:
+        return
+    meta = _meta(profile)
+    entries = asked(profile)
+    if topic in entries:
+        return
+    entries[topic] = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+    core = {k: v for k, v in entries.items() if k in CORE_TOPICS}
+    others = [(k, v) for k, v in entries.items() if k not in CORE_TOPICS]
+    meta["asked"] = {**core, **dict(others[-(ASKED_MAX - len(core)) :])}
+    profile.meta = meta
+
+
+def pending(profile: Profile) -> str | None:
+    value = _meta(profile).get("pending")
+    return value if isinstance(value, str) else None
+
+
+def set_pending(profile: Profile, value: str | None) -> None:
+    meta = _meta(profile)
+    if value is None:
+        meta.pop("pending", None)
+    else:
+        meta["pending"] = value
+    profile.meta = meta
+
+
+def declined_keys(profile: Profile) -> list[str]:
+    return [str(k) for k in (profile.data or {}).get("skipped") or []]
+
+
+def mark_declined(profile: Profile, topic: str, now: datetime | None = None) -> None:
+    """The athlete refused to share `topic`: a profile field is marked skipped (shown in
+    /profile); anything else is remembered as asked. Either way the coach won't ask again."""
+    key = topic.strip().lower()
+    if key in ("health", "injury"):
+        key = "injuries"
+    if key in BY_KEY:
+        if get_value(profile, BY_KEY[key]) in (None, "", [], {}):
+            _mark_skipped(profile, key, True)
+        return
+    mark_asked(profile, key, now)

@@ -1,15 +1,14 @@
 {
-  "default_name": "there",
-  "language_hint": "Language: English. Switch with /language.",
   "start_first": "Send /start to begin.",
-  "finish_setup": "Let's finish the setup first.",
   "outdated": "This button is no longer active.",
   "only_text": "I understand text and files: PDF, photos, .txt, and .fit/.gpx/.tcx/.csv/.zip workouts.",
-  "help": "Commands:\n/today — today's session and readiness\n/plan — this week's plan\n/checkin — how you feel today\n/sync — sync Garmin now\n/goal — set a new goal\n/profile — view and edit your profile\n/language — switch language\n/settings — time zone, morning message, weekly summary\n/clearhold — clear a training hold after a doctor's check\n/help — this list\n\nSend workout files (.fit, .gpx, .tcx, .csv, .zip) or medical documents (PDF, photos, .txt) up to 20 MB right here. Any other message goes to the coach.",
+  "help": "Commands:\n/today — today's session and readiness\n/plan — this week's plan\n/checkin — how you feel today\n/sync — sync Garmin now\n/goal — set a new goal\n/profile — view and edit your profile\n/language — switch language\n/settings — time zone, morning message, weekly summary\n/clearhold — clear a training hold after a doctor's check\n/reset — start over or delete your data\n/help — this list\n\nSend workout files (.fit, .gpx, .tcx, .csv, .zip) or medical documents (PDF, photos, .txt) up to 20 MB right here. Any other message goes to the coach.",
   "settings": "Language, time zone, morning message time, and the weekly summary are in the app.",
   "start": {
-    "welcome_back": "Welcome back, {name}. /today shows today's session, /help lists commands.",
-    "active": "You're all set. /today shows today's session, /help lists commands."
+    "who": "I'm your personal training coach.",
+    "disclaimer": "I'm not a doctor: if something hurts or feels wrong, stop and see one.",
+    "can_do_chat": "I build training plans, adapt them to your recovery and answer training questions. Just write to me.",
+    "can_do_key": "I build training plans, adapt them to your recovery and answer training questions. Connect your OpenAI key to start."
   },
   "cmd": {
     "today": "Today's session",
@@ -21,17 +20,18 @@
     "language": "Switch language",
     "settings": "Open settings",
     "clearhold": "Clear a training hold",
-    "help": "All commands"
+    "help": "All commands",
+    "reset": "Start over or delete your data"
   },
   "app": {
     "connect": "Open the app → Connect",
     "upload": "Upload in the app",
     "settings": "Open settings",
     "profile": "Edit in the app",
-    "missing": "The app link isn't configured yet (MINI_APP_URL). Ask the bot owner."
+    "missing": "The app link isn't configured yet (MINI_APP_URL). Ask the bot owner.",
+    "connect_key": "Connect OpenAI key"
   },
   "q": {
-    "progress": "({n}/{total}) ",
     "done": "Done",
     "volume_zero": "Just starting",
     "none_button": "None",
@@ -162,21 +162,14 @@
     "skipped": "skipped",
     "hours": "{n} h",
     "current": "Now: {value}",
-    "in_progress": "Answer the current question first; you can change anything later with /profile.",
     "tap_to_edit": "Tap a field to change it.",
     "saved": "Saved. {field}: {value}",
-    "unchanged": "No changes."
-  },
-  "docs": {
-    "ask": "Do you have medical documents: doctor's reports, blood tests, ECG, physio notes? Send them here as PDF, photos, or text (up to 20 MB), or upload bigger ones in the app. I'll take any restrictions into account. Tap Done when finished, or right away to skip.",
-    "done": "Done / Skip",
-    "more": "Send more or tap Done."
+    "unchanged": "No changes.",
+    "invalid_answer": "I couldn't read that. {hint}"
   },
   "connect": {
-    "ask": "Now connect your accounts in the app:\n• OpenAI API key (required, the coach runs on your key): platform.openai.com → API keys.\n• Garmin Personal API token (optional): Garmin Connect → Settings → Personal API Token. No Garmin? Send .fit/.gpx/.tcx files or a Garmin export instead.\nI'll continue as soon as the OpenAI key is saved.",
-    "not_yet": "I don't see a valid OpenAI key yet. Add it in the app, then tap “I've connected it”.",
-    "check": "I've connected it",
-    "done": "OpenAI key connected."
+    "needed": "The coach runs on your own OpenAI key. Connect it in the app, then just write to me.",
+    "done": "OpenAI key connected. Just write to me: ask anything or tell me your goal."
   },
   "goal": {
     "ask": "What's your goal? Be concrete: what, how much, by when. E.g. “Half marathon under 1:50 on 12 April” or “10 pull-ups by June”.",
@@ -185,17 +178,17 @@
     "rephrase": "Rephrase",
     "rephrase_prompt": "Send the goal again in your own words.",
     "pending": "Your goal: {description}. Accept it or rephrase.",
-    "accepted": "Goal set: {description}. Building your plan…"
+    "accepted": "Goal set: {description}.",
+    "ask_short": "What's your goal? One line is enough, e.g. “half marathon under 2:00 in April”."
   },
   "plan": {
     "accept_hint": "Accept the plan, or tap “Change…” and tell me what to change.",
-    "none_proposed": "There's no plan proposal right now.",
     "retry": "Try again",
     "accepted": "Plan accepted. Every morning you'll get the day's session. /today shows it now, /checkin logs how you feel, /plan shows the week.",
     "outdated": "This plan is no longer pending. /plan shows the current one.",
     "change_prompt": "What should I change? E.g. “no runs on Monday”, “more strength”, “max 45 min on weekdays”.",
     "kept": "Your current plan stays.",
-    "none": "No active plan yet. Set a goal with /goal.",
+    "none": "No plan yet. Tell me your goal or write “make me a plan”.",
     "week_header": "This week ({start}–{end}):",
     "week_empty": "No sessions planned this week.",
     "change_button": "Change plan"
@@ -222,5 +215,17 @@
     "too_big": "Telegram lets bots download files up to {mb} MB. Upload bigger files in the app.",
     "unsupported": "I can't use this file type. Send .fit, .gpx, .tcx, .csv, .zip for workouts, or PDF, photos, .txt for medical documents.",
     "download_failed": "I couldn't download the file. Please send it again."
+  },
+  "choose_language": "Choose a language:",
+  "cancelled": "Cancelled.",
+  "health": {
+    "ask": "Any injuries or health issues I should know about? Or say “none”."
+  },
+  "reset": {
+    "confirm": "Start over or delete everything?\n• Start over: I forget your profile, goal, plans, chat, and documents. Your keys and Garmin data stay.\n• Delete all: everything about you is removed, including keys and Garmin data.",
+    "start_over": "Start over",
+    "delete_all": "Delete all my data",
+    "expired": "This confirmation has expired. Send /reset again.",
+    "deleted": "All your data is deleted. Send /start to begin again."
   }
 }

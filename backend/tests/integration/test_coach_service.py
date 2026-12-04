@@ -45,7 +45,9 @@ from app.jobs.handlers import JobContext, load_handlers
 from app.llm.base import LLMAuthError, LLMQuotaError, LLMRefusal, Purpose
 from app.llm.fake import FakeLLM
 from app.notify.fake import FakeNotifier
+from tests.chat import chat_json
 
+CHAT_EXTRA = {k: v for k, v in chat_json().items() if k not in ("reply", "checkin")}
 NOW = datetime(2026, 12, 7, 6, 0, tzinfo=UTC)  # Monday
 TODAY = NOW.date()
 
@@ -184,7 +186,7 @@ async def test_hold_blocks_plans_but_chat_still_answers(
         {
             "reply": "Paused until a doctor clears you.",
             "checkin": None,
-            "plan_change_request": False,
+            **CHAT_EXTRA,
         },
     )
     chat = await service.chat_reply(db, user, "What should I do today?", now=NOW)
@@ -213,7 +215,7 @@ async def test_chat_reply_saves_checkin_and_messages(db: AsyncSession, fake_llm:
                 "sleep_quality": 4,
                 "pain_locations": [],
             },
-            "plan_change_request": False,
+            **CHAT_EXTRA,
         },
     )
     outcome = await service.chat_reply(db, user, "Tired, slept badly", now=NOW)

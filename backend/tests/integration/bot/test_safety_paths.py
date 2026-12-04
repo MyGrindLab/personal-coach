@@ -8,15 +8,14 @@ job that would call the LLM on that text.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
-
 import pytest
 from sqlalchemy import select
 
 from app.coach import service
-from app.db.models import Job, JobKind, OnboardingState, SafetyEvent
+from app.db.models import Job, JobKind, OnboardingState, Profile, SafetyEvent
 from app.llm.base import Purpose
 from app.llm.fake import FakeLLM
+from tests.chat import chat_json
 from tests.integration.bot.conftest import BotHarness, make_user
 
 S = OnboardingState
@@ -35,16 +34,22 @@ async def _checkin(h: BotHarness) -> None:
     h.clear()
 
 
-async def _goal(h: BotHarness) -> None:
-    await make_user(h.db, state=S.GOAL)
+async def _chatting(h: BotHarness) -> None:
+    await make_user(h.db, state=S.CHATTING)
 
 
-async def _goal_confirm(h: BotHarness) -> None:
-    await make_user(h.db, state=S.GOAL_CONFIRM)
+async def _goal_step(h: BotHarness) -> None:
+    await make_user(h.db, state=S.CHATTING, step="goal")
 
 
-async def _plan_proposed(h: BotHarness) -> None:
-    await make_user(h.db, state=S.PLAN_PROPOSED)
+async def _plan_change_step(h: BotHarness) -> None:
+    await make_user(h.db, state=S.CHATTING, step="plan_change")
+
+
+async def _health_question_pending(h: BotHarness) -> None:
+    user = await make_user(h.db, state=S.CHATTING)
+    h.db.add(Profile(user_id=user.id, data={}, meta={"pending": "plan"}))
+    await h.db.flush()
 
 
 async def _edit_health(h: BotHarness) -> None:
@@ -53,24 +58,14 @@ async def _edit_health(h: BotHarness) -> None:
     h.clear()
 
 
-def _health(key: str) -> Callable[[BotHarness], Awaitable[None]]:
-    async def setup(h: BotHarness) -> None:
-        await make_user(h.db, state=S.HEALTH, step=key, openai=False)
-
-    return setup
-
-
 SCENARIOS = {
     "active_chat": _active,
+    "chatting_chat": _chatting,
     "checkin": _checkin,
-    "goal": _goal,
-    "goal_confirm": _goal_confirm,
-    "plan_change_request": _plan_proposed,
+    "goal": _goal_step,
+    "plan_change_request": _plan_change_step,
+    "health_question_answer": _health_question_pending,
     "profile_edit_health": _edit_health,
-    "interview_injuries": _health("injuries"),
-    "interview_health_issues": _health("health_issues"),
-    "interview_medications": _health("medications"),
-    "interview_preferences": _health("preferences"),
 }
 
 
@@ -107,16 +102,11 @@ async def test_hold_survives_followup_and_chat_prompt_forbids_prescriptions(
 ) -> None:
     await make_user(harness.db)
     await harness.send(EN)
-    fake_llm.respond(
-        Purpose.CHAT_REPLY,
-        {"reply": "Training is paused.", "checkin": None, "plan_change_request": True},
-    )
+    fake_llm.respond(Purpose.CHAT_REPLY, chat_json("Training is paused."))
     harness.clear()
     await harness.send("what should I do tomorrow?")
     [call] = fake_llm.calls_for(Purpose.CHAT_REPLY)
     assert "Do not prescribe any training" in call.messages[0].content
-    # No "change the plan" button is offered while on hold.
-    assert "ob:pc" not in harness.all_callbacks()
     assert (await harness.user()).training_hold
 
 

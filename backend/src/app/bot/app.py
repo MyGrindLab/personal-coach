@@ -39,6 +39,7 @@ COMMANDS = (
     "language",
     "settings",
     "clearhold",
+    "reset",
     "help",
 )
 

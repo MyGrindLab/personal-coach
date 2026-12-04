@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.coach import prompts, render
 from app.coach.context import ContextBundle, activity_line, build_context, local_today
 from app.coach.documents import UnsupportedDocument, extract_text, kind_of
-from app.coach.schemas import ChatReply, DocExtract, ExerciseExplanation
+from app.coach.schemas import ChatIntent, ChatReply, DocExtract, ExerciseExplanation
 from app.db.models import (
     Activity,
     Checkin,
@@ -39,6 +39,7 @@ from app.db.models import (
     DocumentStatus,
     Goal,
     HealthConstraint,
+    JobKind,
     Message,
     MessageKind,
     MessageRole,
@@ -57,6 +58,7 @@ from app.db.models import (
 )
 from app.domain import checkins as checkins_domain
 from app.domain import goals as goals_domain
+from app.domain import profile as profile_domain
 from app.domain.health import constraints as constraints_domain
 from app.domain.health import safety
 from app.domain.health.constraints import ConstraintProposals, Rules
@@ -70,6 +72,7 @@ from app.domain.plans.validate import (
 )
 from app.domain.readiness import Readiness, readiness_for
 from app.i18n import t
+from app.jobs import queue
 from app.llm import factory as llm_factory
 from app.llm.base import (
     LLMAuthError,
@@ -119,8 +122,13 @@ class CoachMessage:
 @dataclass
 class ChatOutcome:
     message: CoachMessage
-    plan_change_request: bool = False
+    intent: ChatIntent = ChatIntent.NONE
     checkin: Checkin | None = None
+    profile_changed: tuple[str, ...] = ()
+
+    @property
+    def plan_change_request(self) -> bool:
+        return self.intent is ChatIntent.PLAN_CHANGE
 
 
 @dataclass
@@ -237,6 +245,12 @@ async def _store(
     await session.flush()
 
 
+async def remember(session: AsyncSession, user: User, role: MessageRole, text: str) -> None:
+    """Add a chat turn produced outside `chat_reply` (e.g. the app's one-time goal/health
+    question and its answer) to the history the coach sees."""
+    await _store(session, user.id, role, MessageKind.CHAT, text)
+
+
 async def _structured_enforced[S: BaseModel](
     llm: LLMClient,
     messages: list[Msg],
@@ -275,10 +289,55 @@ def _system(user: User) -> str:
 # --- chat / check-in ----------------------------------------------------------------
 
 
+async def _chat_notes(session: AsyncSession, user: User, profile: Profile) -> str:
+    """What the coach already asked/suggested and what's unknown, so it never nags."""
+    garmin = await session.get(Credential, (user.id, Provider.GARMIN))
+    asked = profile_domain.asked(profile)
+    if garmin is not None and garmin.status is CredentialStatus.VALID:
+        lines = ["Garmin: connected."]
+    elif profile_domain.TOPIC_GARMIN in asked:
+        lines = ["Garmin: not connected; already suggested, don't suggest it again."]
+    else:
+        lines = ["Garmin: not connected; not suggested yet."]
+    topics = [k for k in asked if k != profile_domain.TOPIC_GARMIN]
+    if topics:
+        lines.append("Already asked (don't ask again): " + ", ".join(topics) + ".")
+    declined = profile_domain.declined_keys(profile)
+    if declined:
+        lines.append("Declined (never ask): " + ", ".join(declined) + ".")
+    lines.append(f"Health status: {profile_domain.health_status(profile)}.")
+    return "\nNotes:\n" + "\n".join(lines)
+
+
+async def _apply_chat_output(
+    session: AsyncSession, user: User, profile: Profile, result: ChatReply
+) -> profile_domain.Applied:
+    applied = profile_domain.Applied()
+    if result.profile_updates is not None:
+        applied = await profile_domain.apply_updates(
+            session, user, profile, result.profile_updates, source=SafetySource.CHAT
+        )
+    for topic in result.declined_topics[:10]:
+        profile_domain.mark_declined(profile, topic)
+    if result.asked_topic:
+        profile_domain.mark_asked(profile, result.asked_topic)
+    if result.mentioned_garmin:
+        profile_domain.mark_asked(profile, profile_domain.TOPIC_GARMIN)
+    # A red flag already wrote its safety event; extraction would re-guard the same text.
+    if applied.health_changed and not applied.red_flags:
+        await queue.enqueue_unique(
+            session, JobKind.CONSTRAINTS_EXTRACT, user_id=user.id, payload={"source": "profile"}
+        )
+    await session.flush()
+    return applied
+
+
 async def chat_reply(
     session: AsyncSession, user: User, text: str, *, now: datetime | None = None
 ) -> ChatOutcome:
-    """Free-text chat / Q&A (onboarding ACTIVE). Saves a check-in if the user described one."""
+    """Free-text chat (any state with a key). One structured call returns the reply plus a
+    check-in, explicitly stated profile facts (merged here; health text is guarded and
+    re-extracted into constraints), and the athlete's intent for the caller to act on."""
     lang = _lang(user)
     day = local_today(user, now)
     matched = await safety.guard(session, user, text, SafetySource.CHAT)
@@ -287,10 +346,12 @@ async def chat_reply(
         reply = safety_reply(lang, matched)
         await _store(session, user.id, MessageRole.ASSISTANT, MessageKind.CHAT, reply.text)
         return ChatOutcome(message=reply)
+    profile = await profile_domain.load(session, user.id)
     try:
         llm = await llm_factory.for_user(session, user.id)
         bundle = await _context(session, user, day, history=True)
-        messages = bundle.messages(_system(user), prompts.task(Purpose.CHAT_REPLY), text)
+        task = prompts.task(Purpose.CHAT_REPLY) + await _chat_notes(session, user, profile)
+        messages = bundle.messages(_system(user), task, text)
         result = await llm.structured(messages, ChatReply, purpose=Purpose.CHAT_REPLY)
     except LLMError as exc:
         reason = await _failure(session, user, exc)
@@ -300,11 +361,17 @@ async def chat_reply(
     checkin = None
     if result.checkin is not None and not result.checkin.is_empty():
         checkin = await checkins_domain.record(session, user.id, day, text, result.checkin)
+    applied = await _apply_chat_output(session, user, profile, result)
+    if applied.red_flags:
+        reply = safety_reply(lang, applied.red_flags)
+        await _store(session, user.id, MessageRole.ASSISTANT, MessageKind.CHAT, reply.text)
+        return ChatOutcome(message=reply, checkin=checkin, profile_changed=applied.changed)
     await _store(session, user.id, MessageRole.ASSISTANT, MessageKind.CHAT, result.reply)
     return ChatOutcome(
         message=CoachMessage(text=result.reply),
-        plan_change_request=result.plan_change_request,
+        intent=result.intent,
         checkin=checkin,
+        profile_changed=applied.changed,
     )
 
 
@@ -332,7 +399,9 @@ async def submit_checkin(
     row = await checkins_domain.record(session, user.id, day, text, result.checkin)
     return ChatOutcome(
         message=CoachMessage(text=result.reply),
-        plan_change_request=result.plan_change_request,
+        intent=ChatIntent.PLAN_CHANGE
+        if result.intent is ChatIntent.PLAN_CHANGE
+        else ChatIntent.NONE,
         checkin=row,
     )
 
@@ -387,12 +456,14 @@ async def generate_plan(
     user: User,
     *,
     change_request: str | None = None,
+    health_note: str | None = None,
     now: datetime | None = None,
 ) -> PlanOutcome:
     """Generate (or regenerate with a change request) a `proposed` plan for the active goal.
 
-    The plan starts tomorrow; only the next 14 days are detailed. Accept with
-    `domain.plans.service.accept(session, user.id, plan_id)`.
+    The plan starts tomorrow; only the next 14 days are detailed. `health_note` (e.g.
+    `prompts.HEALTH_UNKNOWN_NOTE`) tells the model how much it knows about the athlete's
+    health. Accept with `domain.plans.service.accept(session, user.id, plan_id)`.
     """
     lang = _lang(user)
     day = local_today(user, now)
@@ -410,7 +481,9 @@ async def generate_plan(
         bundle = await _context(session, user, day, history=False)
         task = prompts.task(Purpose.PLAN_GENERATE, start=start.isoformat(), end=end.isoformat())
         if goal is None:
-            task += "\nNo goal is set: build a general fitness plan from the profile."
+            task += "\n" + prompts.NO_GOAL_NOTE
+        if health_note:
+            task += "\n" + health_note
         previous = await plans_service.latest_proposed(session, user.id)
         if change_request and previous is not None:
             task += "\nThe athlete asked to change the previous proposal (below). Apply it."

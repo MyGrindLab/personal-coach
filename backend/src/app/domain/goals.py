@@ -66,7 +66,8 @@ async def create_proposed(
 
 
 async def accept(session: AsyncSession, user_id: int, goal_id: int, *, use_adjusted: bool) -> Goal:
-    """GOAL_CONFIRM: "Accept adjusted" (use_adjusted=True) or "Keep mine". Archives the old goal."""
+    """Accept a proposed goal: adjusted target (use_adjusted=True) or "Keep mine".
+    Archives the old active goal."""
     goal = await session.get(Goal, goal_id)
     if goal is None or goal.user_id != user_id:
         raise GoalNotFound(f"goal {goal_id}")

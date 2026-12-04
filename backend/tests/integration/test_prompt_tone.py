@@ -24,6 +24,7 @@ from app.db.models import (
 )
 from app.llm.base import Purpose
 from app.llm.fake import FakeLLM
+from tests.chat import chat_json
 from tests.integration.test_coach_service import (
     NOW,
     TODAY,
@@ -35,7 +36,7 @@ from tests.integration.test_coach_service import (
 )
 
 ANSWERS = {
-    Purpose.CHAT_REPLY: {"reply": "ok", "checkin": None, "plan_change_request": False},
+    Purpose.CHAT_REPLY: chat_json("ok"),
     Purpose.GOAL_ASSESSMENT: {
         "sport": "running",
         "target": {"distance_km": 10, "target_time_s": 3000, "event_date": None, "metric": None},

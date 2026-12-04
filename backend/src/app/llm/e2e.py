@@ -1,6 +1,6 @@
 """APP_ENV=e2e canned LLM responses (the `FakeLLM.fallback` built by `llm.factory`).
 
-E2E runs never reach OpenAI, but the bot and worker flows (onboarding, morning, review,
+E2E runs never reach OpenAI, but the bot and worker flows (chat, plan, morning, review,
 weekly, documents) still need well-formed answers. Responses depend only on the requested
 schema and the dates in the task, so they are deterministic and always pass the plan
 validator's shape checks: easy, short, zone-2 sessions with no tagged exercises.
@@ -17,6 +17,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from app.coach.schemas import (
+    ChatIntent,
     ChatReply,
     CheckinExtract,
     ConstraintProposals,
@@ -25,6 +26,7 @@ from app.coach.schemas import (
     GoalAssessment,
     Plan,
     PlanWeek,
+    ProfileUpdates,
     Session,
 )
 from app.domain.plans.schema import Phase
@@ -151,6 +153,16 @@ def _adjusted(messages: Sequence[Msg]) -> Session:
     return _session(dt.datetime.now(dt.UTC).date())
 
 
+_PLAN_WORDS = re.compile(r"\b(plan|program|план|программ)", re.IGNORECASE)
+
+
+def _chat_intent(messages: Sequence[Msg]) -> ChatIntent:
+    """`wants_plan` when the athlete's last message asks for a plan, so E2E runs can reach
+    the plan proposal through plain chat; otherwise `none`."""
+    last = messages[-1].content if messages else ""
+    return ChatIntent.WANTS_PLAN if _PLAN_WORDS.search(last) else ChatIntent.NONE
+
+
 def canned_response(
     purpose: Purpose, schema: type[BaseModel] | None, messages: Sequence[Msg]
 ) -> Any:
@@ -163,7 +175,15 @@ def canned_response(
     if schema is Session:
         return _adjusted(messages)
     if schema is ChatReply:
-        return ChatReply(reply=TEXT[Purpose.CHAT_REPLY], checkin=None, plan_change_request=False)
+        return ChatReply(
+            reply=TEXT[Purpose.CHAT_REPLY],
+            checkin=None,
+            profile_updates=None,
+            intent=_chat_intent(messages),
+            asked_topic=None,
+            declined_topics=[],
+            mentioned_garmin=False,
+        )
     if schema is GoalAssessment:
         return GoalAssessment.model_validate(
             {
@@ -195,6 +215,8 @@ def canned_response(
         )
     if schema is ConstraintProposals:
         return ConstraintProposals(items=[])
+    if schema is ProfileUpdates:
+        return ProfileUpdates.model_validate(dict.fromkeys(ProfileUpdates.model_fields))
     if schema is CheckinExtract:
         return CheckinExtract(
             fatigue=None, soreness=None, mood=None, sleep_quality=None, pain_locations=[]

@@ -108,6 +108,16 @@ class Me(BaseModel):
     connections: Connections
 
 
+ResetScope = Literal["start_over", "delete_all"]
+
+
+class ResetRequest(_Request):
+    """`POST /me/reset`. `start_over` keeps the account, keys, and Garmin data (200 + `Me`);
+    `delete_all` removes everything incl. the account (204)."""
+
+    scope: ResetScope
+
+
 class SettingsPatch(_Request):
     """Every field optional; an explicit `null` is rejected."""
 

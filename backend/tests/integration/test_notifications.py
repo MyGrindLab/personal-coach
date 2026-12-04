@@ -199,7 +199,7 @@ async def test_failed_morning_job_is_not_re_enqueued(db: AsyncSession) -> None:
 
 
 async def test_tick_ignores_inactive_blocked_and_not_yet_due_users(db: AsyncSession) -> None:
-    await make_user(db, telegram_id=88_010, state=OnboardingState.PLAN_PROPOSED)
+    await make_user(db, telegram_id=88_010, state=OnboardingState.CHATTING)
     blocked = await make_user(db, telegram_id=88_011)
     blocked.bot_blocked_at = MONDAY_7AM
     await make_user(db, telegram_id=88_012, tz="Europe/Moscow")  # 10:05 local: past grace
@@ -503,7 +503,8 @@ async def test_review_skipped_on_hold_and_for_inactive_users(
     notifier = FakeNotifier()
     for telegram_id, kwargs in (
         (88_020, {"hold": True}),
-        (88_021, {"state": OnboardingState.PROFILE}),
+        (88_021, {"state": OnboardingState.NEW}),
+        (88_022, {"state": OnboardingState.CHATTING, "openai": False}),
     ):
         user = await make_user(db, telegram_id=telegram_id, **kwargs)  # type: ignore[arg-type]
         activity = await _activity(db, user)
@@ -513,6 +514,22 @@ async def test_review_skipped_on_hold_and_for_inactive_users(
         await nj.handle_post_workout_review(ctx(notifier, MONDAY_7AM), db, job)
     assert notifier.sent == []
     assert fake_llm.calls == []
+
+
+async def test_chatting_user_gets_a_review_without_a_plan(
+    db: AsyncSession, fake_llm: FakeLLM
+) -> None:
+    """Reviews need a connected coach, not an accepted plan (morning/weekly do)."""
+    user = await make_user(db, telegram_id=88_030, state=OnboardingState.CHATTING)
+    fake_llm.respond(Purpose.REVIEW, "Good easy run.")
+    activity = await _activity(db, user)
+    job = await queue.enqueue(
+        db, JobKind.POST_WORKOUT_REVIEW, user_id=user.id, payload={"activity_id": activity.id}
+    )
+    notifier = FakeNotifier()
+    await nj.handle_post_workout_review(ctx(notifier, MONDAY_7AM), db, job)
+    [message] = notifier.to(user.telegram_id)
+    assert message.text == "Good easy run."
 
 
 # --- two workers ------------------------------------------------------------------------

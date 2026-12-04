@@ -23,6 +23,7 @@ from app.llm.base import (
     Purpose,
 )
 from app.llm.openai_client import OpenAIClient
+from tests.chat import chat_json
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
@@ -77,12 +78,12 @@ def error(status: int, code: str | None = None, type_: str = "error") -> Handler
 
 async def test_structured_sends_strict_schema_and_parses() -> None:
     seen: list[httpx2.Request] = []
-    reply = {"reply": "ok", "checkin": None, "plan_change_request": False}
+    reply = chat_json("ok")
     client = make_client(lambda _: completion(json.dumps(reply)), seen)
     result = await client.structured(
         [Msg("system", "sys"), Msg("user", "hi")], ChatReply, purpose=Purpose.CHAT_REPLY
     )
-    assert result == ChatReply(reply="ok", checkin=None, plan_change_request=False)
+    assert result == ChatReply.model_validate(reply)
     body = json.loads(seen[0].content)
     assert body["model"] == "test-model"
     assert [m["role"] for m in body["messages"]] == ["system", "user"]

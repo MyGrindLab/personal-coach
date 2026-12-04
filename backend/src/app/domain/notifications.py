@@ -85,8 +85,15 @@ def due_at(user: User, day: dt.date, at: dt.time) -> dt.datetime:
 
 
 def can_notify(user: User) -> bool:
-    """Scheduled messages go only to ACTIVE users who haven't blocked the bot."""
+    """Plan-based messages (morning, weekly, key expiry) go only to `active` users (an
+    accepted plan) who haven't blocked the bot."""
     return user.onboarding_state is OnboardingState.ACTIVE and user.bot_blocked_at is None
+
+
+def can_review(user: User) -> bool:
+    """Post-workout reviews need only a connected coach: any state but `new` (the handler
+    also checks the OpenAI key is valid), not blocked."""
+    return user.onboarding_state is not OnboardingState.NEW and user.bot_blocked_at is None
 
 
 def morning_due(user: User, now: dt.datetime) -> Due | None:

@@ -7,22 +7,42 @@ Domain-owned schemas are re-exported so callers have one import point:
 
 from __future__ import annotations
 
+import enum
+
 from pydantic import BaseModel, Field
 
 from app.domain.checkins import CheckinExtract
 from app.domain.goals import GoalAssessment
 from app.domain.health.constraints import ConstraintProposal, ConstraintProposals
 from app.domain.plans.schema import Plan, PlanWeek, Session
+from app.domain.profile import ProfileUpdates
+
+
+class ChatIntent(enum.StrEnum):
+    NONE = "none"
+    WANTS_PLAN = "wants_plan"  # asks for a (new) training plan
+    SETS_GOAL = "sets_goal"  # states a concrete training goal
+    PLAN_CHANGE = "plan_change"  # asks to change the existing/proposed plan
 
 
 class ChatReply(BaseModel):
+    """One chat turn: the reply plus everything the app needs from the same LLM call."""
+
     reply: str = Field(description="the message to send, in the user's language")
     checkin: CheckinExtract | None = Field(
         description="filled only if the user described how they feel today, else null"
     )
-    plan_change_request: bool = Field(
-        description="true if the user asks to change their training plan"
+    profile_updates: ProfileUpdates | None = Field(
+        description="facts the athlete explicitly stated in their last message, else null"
     )
+    intent: ChatIntent = Field(description="what the athlete wants from the app")
+    asked_topic: str | None = Field(
+        description="snake_case topic of the one follow-up question in `reply`, else null"
+    )
+    declined_topics: list[str] = Field(
+        description="profile fields the athlete just refused to share (field keys)"
+    )
+    mentioned_garmin: bool = Field(description="true if `reply` suggests connecting Garmin")
 
 
 class ExerciseExplanation(BaseModel):
@@ -53,10 +73,12 @@ LLM_SCHEMAS: tuple[type[BaseModel], ...] = (
     Session,
     CheckinExtract,
     ConstraintProposals,
+    ProfileUpdates,
 )
 
 __all__ = [
     "LLM_SCHEMAS",
+    "ChatIntent",
     "ChatReply",
     "CheckinExtract",
     "ConstraintProposal",
@@ -66,5 +88,6 @@ __all__ = [
     "GoalAssessment",
     "Plan",
     "PlanWeek",
+    "ProfileUpdates",
     "Session",
 ]

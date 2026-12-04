@@ -102,7 +102,7 @@ Rules: handlers (bot routers, API routes) stay thin and call `domain/` or `coach
 |-------|-------------|
 | `users` | id PK, telegram_id BIGINT UNIQUE, first_name, language (`en`/`ru`), timezone (IANA, default `UTC`), morning_time TIME default 07:00, weekly_summary_time TIME default 19:00, weekly_summary_enabled bool, onboarding_state, onboarding_step, is_admin, training_hold bool, training_hold_reason, created_at |
 | `allowlist` | telegram_id PK, invited_by (user id; null = env), created_at. IDs in env `ALLOWED_TELEGRAM_IDS` + `ADMIN_TELEGRAM_IDS` are allowed without a row. |
-| `profiles` | user_id PK/FK, data JSONB (non-sensitive: age, sex, height_cm, weight_kg, sports[], experience, weekly_volume{hours,km}, availability{days[], minutes, preferred_time}, equipment[], location, skipped[]), health_enc (EncryptedJSON: injuries, health_issues, medications, preferences), updated_at |
+| `profiles` | user_id PK/FK, data JSONB (non-sensitive: age, sex, height_cm, weight_kg, sports[], experience, weekly_volume{hours,km}, availability{days[], minutes, preferred_time}, equipment[], location, skipped[]), health_enc (EncryptedJSON: injuries, health_issues, medications, preferences), meta JSONB (conversation bookkeeping, never shown: asked{topic: time}, pending; migration `0003`), updated_at |
 | `health_constraints` | id, user_id, kind (`max_hr_zone`, `max_hr_bpm`, `max_rpe`, `max_session_min`, `no_impact`, `avoid_tag`, `avoid_exercise`, `no_training`), value JSONB, description_enc, source (`profile`/`document`/`chat`/`manual`), document_id NULL, active bool, created_at |
 | `documents` | id, user_id, filename, mime, status (`queued`/`done`/`failed`), text_enc, summary_enc, created_at |
 | `credentials` | (user_id, provider `openai`/`garmin`) PK, secret_enc, last4, status (`valid`/`invalid`/`expired`), meta JSONB (openai `model`; garmin `key_expires_at`), bearer_enc, bearer_expires_at, last_error, updated_at |
@@ -140,6 +140,7 @@ and `now - auth_date <= INITDATA_MAX_AGE_S` (default 86400). `user.id` must also
 | `GET /healthz` | – | `{"status":"ok"}` (checks DB) |
 | `GET /me` | – | `Me` = `{user:{telegram_id, first_name, language, timezone, morning_time:"HH:MM", weekly_summary_enabled, weekly_summary_time, onboarding_state, training_hold}, connections:{openai:{status:"missing"\|"valid"\|"invalid", last4, model}, garmin:{status:"missing"\|"valid"\|"invalid"\|"expired", last4, key_expires_at:"YYYY-MM-DD"\|null, days_left, last_sync_at, last_error}}}` |
 | `PATCH /me/settings` | any of `{language, timezone (IANA, validated with zoneinfo), morning_time, weekly_summary_enabled, weekly_summary_time}` | `Me` |
+| `POST /me/reset` | `{scope:"start_over"\|"delete_all"}` | `start_over`: 200 `Me` (coaching data wiped; account, keys, Garmin data kept). `delete_all`: 204 (everything incl. the user row; the allowlist entry stays). 422 on any other scope. Same domain functions as the bot's `/reset` (`domain/reset.py`) |
 | `PUT /credentials/openai` | `{api_key, model?}` | `{status:"valid", last4, model}`. Validated with `LLMClient.validate_key()`; 422 `invalid_key` |
 | `DELETE /credentials/openai` | – | 204 |
 | `PUT /credentials/garmin` | `{api_key, key_expires_at:"YYYY-MM-DD"}` | `{status:"valid", last4, key_expires_at}`. Validated by a token exchange; on success enqueues `garmin_sync{backfill_days:28}`; 422 `invalid_key`, 502 `upstream_unavailable` |
@@ -164,23 +165,20 @@ The frontend mirrors these as TS types in `frontend/src/api/types.ts` and the ba
 
 ## 5. Coach design
 
-### 5.1 Onboarding state machine (`domain/onboarding.py`; state in `users.onboarding_state` + `onboarding_step`)
-States: `NEW → LANGUAGE → DISCLAIMER → PROFILE → HEALTH → CONNECT → GOAL → GOAL_CONFIRM → DOCS → PLAN_PROPOSED → ACTIVE`.
-- Questions are declarative: `Question(key, i18n_key, type: int|float|choice|multichoice|text|days_time, validator, skippable=True, sensitive)`.
-  PROFILE: age, sex, height_cm, weight_kg, sports, experience, weekly_volume, availability, equipment_location, preferences.
-  HEALTH: injuries, health_issues, medications_contraindications. Sensitive answers go to `profiles.health_enc`.
-- One question per message, with inline buttons for choices plus "Skip". Invalid input gets a re-ask with a hint (no LLM). Skips are recorded in `skipped`.
-- DISCLAIMER: "not a doctor" text + an "I understand" button; required to continue.
-- Every HEALTH answer goes through the red-flag guard. Once the OpenAI key exists, health answers are also turned into constraints (CONNECT exit hook → `constraints_extract`).
-- CONNECT: a message with a WebApp button to the Mini App Connect page + short guides (Garmin: Connect → Settings → Personal API Token; OpenAI: the platform API-keys page). Advances when `credentials.openai.status=valid`: the API enqueues an `onboarding_advance` job and the worker sends the next question. Garmin is optional ("Skip / I'll upload files").
-- GOAL: free text → `coach.assess_goal` (structured output: parsed target, realistic bool, reason, adjusted target) → GOAL_CONFIRM buttons "Accept adjusted" / "Keep mine" / "Rephrase".
-- DOCS: invites uploads (optional, "Skip"). PLAN_PROPOSED: plan summary + first week + "Accept" / "Change…" (a free-text change request regenerates the plan). Accept → ACTIVE.
-- `/profile` (any time): fields shown as buttons; tapping one re-asks that single Question. Health edits re-run constraint extraction. `/goal` re-enters GOAL; `/plan` shows or regenerates the plan.
+### 5.1 Chat-first onboarding (`domain/onboarding.py`; state in `users.onboarding_state` + `onboarding_step`, bookkeeping in `profiles.meta`)
+States: `new` (no valid OpenAI key) → `chatting` (key, no accepted plan) → `active` (a plan was accepted). Migration `0003` mapped the old questionnaire states (ACTIVE → active, PLAN_PROPOSED → chatting, earlier → chatting with a valid key, else new).
+- No questionnaire. `/start` sends three short lines (who I am, not a doctor, what I do). Without a valid key it adds one WebApp button "Connect OpenAI key" (`/#/connect`); free text then gets a short "the coach needs your key" reply with the same button and nothing is stored. Files still work: activity imports run; documents are deferred until the key exists.
+- Key saved in the Mini App → the API enqueues `onboarding_advance` (only for `new`), which moves to `chatting`, releases deferred documents, enqueues `constraints_extract` for stored health text, and sends "Connected, just write to me". The same transition happens if the user writes first.
+- With a key, all free text goes to `coach.chat_reply` (red-flag guard first). One structured call returns the reply + check-in + `profile_updates` (only explicitly stated facts; health fields go to `health_enc`, run the guard once, and enqueue `constraints_extract`, not on a match) + `intent` (`none | wants_plan | sets_goal | plan_change`) + the follow-up topic it asked, declined topics, and whether it suggested Garmin. The prompt: answer what was asked, at most ONE follow-up question and only when it changes the advice, never re-ask what's in the profile / already asked / declined, mention Garmin at most once.
+- `sets_goal` → `assess_goal` → Accept adjusted / Keep mine / Rephrase. `wants_plan` (or an accepted goal) → no goal: ask for it once; health unknown and not asked: ask once ("…or say 'none'"), `meta.pending=plan`; the next message resolves it ("none"/"skip" without an LLM call, health facts, or anything else drops the pending plan); then `generate_plan` with a conservative-intensity note when health is none/declined/unknown → Accept / Change… / exercise buttons. Accept → `active`. `plan_change` → regenerate with the message as the change request (an active plan keeps running until a new one is accepted).
+- `onboarding_step`: `edit:<key>` (`/profile` field edit), `checkin`, `goal` (after `/goal` or Rephrase), `plan_change` (after "Change…"), `reset:<ts>` (`/reset` confirmation).
+- `/profile` (any state): facts + one button per field; tapping one asks that single field (the user chose it). Health edits re-run constraint extraction. `/goal` asks for a new goal; `/plan` shows the week (or the pending proposal).
+- `/reset`: Start over / Delete all my data / Cancel; the confirm is valid for 10 minutes and only from the latest prompt. Start over wipes the coaching side (profile+meta, goals, plans, sessions, check-ins, chat, constraints, documents and their files, safety events, sent notifications, non-running coaching jobs) and clears the hold; keeps the account, keys, Garmin data. Delete all removes the user row (cascade) and their uploads; the allowlist entry stays.
 
 ### 5.2 Message routing (bot)
 Middlewares, in order: allowlist (non-allowed users get one localized "invite only" reply and nothing is stored) → user load/create → i18n → **safety guard**.
-Free text: if onboarding is not ACTIVE → onboarding handler; otherwise → `coach.chat_reply`. Files: `.fit/.gpx/.tcx/.csv/.zip` → `activity_import` job; `.pdf/.txt`/photos/images → `document` job; >20 MB → reply with a link to the Mini App Upload page.
-Commands: `/start /profile /goal /plan /today /checkin /sync /lang /help /clearhold`, plus `/invite <telegram_id>` (admin only).
+Free text: a pending step (profile edit, check-in, goal, plan change) handles it; otherwise without a valid OpenAI key → "connect your key"; otherwise → `coach.chat_reply` + the intent handling of 5.1. Files: `.fit/.gpx/.tcx/.csv/.zip` → `activity_import` job; `.pdf/.txt`/photos/images → `document` job; >20 MB → reply with a link to the Mini App Upload page.
+Commands: `/start /profile /goal /plan /today /checkin /sync /lang /help /clearhold /reset`, plus `/invite <telegram_id>` (admin only).
 
 ### 5.3 Red-flag guard (`domain/health/safety.py`): deterministic, runs BEFORE any LLM call
 - Normalize (lowercase, `ё→е`, collapse spaces), then match curated RU+EN regex stems: chest pain/pressure, fainting/loss of consciousness, shortness of breath at rest, palpitations/irregular heartbeat, severe dizziness, one-sided numbness/weakness/slurred speech, coughing blood, dark/cola-coloured urine after exercise, sudden severe headache. No negation handling (false positives are acceptable).
@@ -234,7 +232,7 @@ Token: cached encrypted in `credentials`; re-exchanged when less than 10 min is 
 ## 6. Worker: ticks and jobs
 Ticks are asyncio loops that run under the advisory lock:
 - `sync_tick` every 10 min: enqueue `garmin_sync` for users with valid Garmin credentials whose `last_sync_at` is older than `GARMIN_SYNC_INTERVAL_MIN` (90).
-- `notify_tick` every 5 min, per ACTIVE user in their local timezone: morning (local time ≥ morning_time and no `sent_notifications(morning, date)`) → `morning` job; Sunday at or after weekly_summary_time → `weekly`; Garmin key `days_left ∈ {7,3,1,0}` → `key_expiry` (key `exp:<date>:<n>`).
+- `notify_tick` every 5 min, per `active` user (accepted plan, not blocked) in their local timezone: morning (local time ≥ morning_time and no `sent_notifications(morning, date)`) → `morning` job; Sunday at or after weekly_summary_time → `weekly`; Garmin key `days_left ∈ {7,3,1,0}` → `key_expiry` (key `exp:<date>:<n>`). `post_workout_review` (enqueued by the sync/import) needs only state ≠ `new` and a valid OpenAI key, so `chatting` users get reviews too.
 
 Job kinds: `garmin_sync`, `activity_import`, `document`, `morning`, `post_workout_review`, `weekly`, `key_expiry`, `onboarding_advance`. The `morning` job runs a quick sync first if the last sync is older than 60 min, then computes readiness; if readiness is low or the check-in reports pain it calls `adjust_today`, validates the result, and sends the message with exercise buttons.
 Idempotency: the `sent_notifications` row is inserted in the same transaction that marks the job done. The Telegram send happens before the commit, so a crash can cause a duplicate message but never a missed one.
