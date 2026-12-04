@@ -29,10 +29,10 @@ contract between `backend-python`, `frontend-react`, `devops`, and `qa-tester`. 
 | `postgres` | postgres:16 | data; init script creates `coach` and `coach_test` DBs |
 | `migrate` | `alembic upgrade head` (one-shot) | api/bot/worker `depends_on: migrate: service_completed_successfully` |
 | `api` | `uvicorn app.api.main:app --host 0.0.0.0 --port 8000` (`--reload` in dev) | Mini App REST API |
-| `bot` | `python -m app.bot` | aiogram long polling (dev and MVP prod; single replica) |
+| `bot` | `python -m app.bot` | aiogram webhook on `bot:8081` (`POST /tg/webhook`, `GET /tg/healthz`; no host port) or long polling with `BOT_MODE=polling`; single replica |
 | `worker` | `python -m app.worker` | periodic ticks + Postgres job-queue consumer; sends Telegram messages |
-| `frontend` | Vite dev server :5173, proxies `/api` → `api:8000` (prod target: nginx static + same proxy) | Mini App |
-| `tunnel` (profile `tunnel`) | `cloudflare/cloudflared` quick tunnel to `http://frontend:5173` (or named tunnel via `CLOUDFLARED_TUNNEL_TOKEN`) | HTTPS for Telegram |
+| `frontend` | Vite dev server :5173, proxies `/api` → `api:8000` and `/tg` → `bot:8081` (prod target: nginx static + `/api` proxy) | Mini App + webhook ingress |
+| `tunnel` (profile `tunnel`, optional) | `cloudflare/cloudflared` quick tunnel to `http://frontend:5173` (or named tunnel via `CLOUDFLARED_TUNNEL_TOKEN`); any own tunnel to `localhost:$FRONTEND_PORT` works too | HTTPS for Telegram |
 
 Processes communicate **only through Postgres** (`jobs` table, `SELECT … FOR UPDATE SKIP LOCKED`). Bot and API enqueue
 (`/sync`, file parse, document extraction); the worker executes. The worker holds a Postgres advisory lock for its tick loop so a
@@ -260,6 +260,7 @@ Files:
 - `infrastructure/backend/Dockerfile`: targets `dev` and `prod`, `uv sync --frozen`, non-root user, `src` mounted in dev.
 - `infrastructure/frontend/Dockerfile`: `dev` = node + Vite; `prod` = build → nginx with the `/api` proxy (`infrastructure/frontend/nginx.conf`). The `prod` stages are kept for later; `infrastructure/` currently covers local setup only (no prod overlay, no prod CI build).
 - `infrastructure/postgres/init.sql`: creates `coach_test`.
+- `infrastructure/docker-compose.check.yml`: overlay for the gate (`lint`, `test`, `build-frontend`, `fmt`, `check`). The Makefile runs it as project `personal-coach-check` with no `--env-file` and `env_file` reset, so the gate never reads `infrastructure/.env` and behaves like CI (own test postgres volume, default credentials).
 
 Local config is `infrastructure/.env` (gitignored; `cp infrastructure/.env.example infrastructure/.env`). Compose uses `env_file: { path: ./infrastructure/.env, required: false }`, and the Makefile adds `--env-file infrastructure/.env` for `${...}` interpolation only when the file exists, so `make check` works in CI without it. Test settings default to safe dummy values.
 
@@ -267,7 +268,7 @@ Local config is `infrastructure/.env` (gitignored; `cp infrastructure/.env.examp
 `TELEGRAM_BOT_TOKEN=<from BotFather>` `ADMIN_TELEGRAM_IDS=<comma-separated ids>` `ALLOWED_TELEGRAM_IDS=<comma-separated ids>` `MINI_APP_URL=<https://… tunnel url>`
 `ENCRYPTION_KEYS=<output of make gen-key>` `POSTGRES_USER=coach` `POSTGRES_PASSWORD=coach` (local default; applies only to a fresh volume) `POSTGRES_DB=coach` `DATABASE_URL=postgresql+asyncpg://coach:<…>@postgres:5432/coach`
 `OPENAI_MODEL=<model id with structured outputs + vision>` `GARMIN_API_BASE=https://personal.connectapi.garmin.com` `GARMIN_SYNC_INTERVAL_MIN=90`
-`INITDATA_MAX_AGE_S=86400` `MINI_APP_ORIGIN=<https://…>` `MAX_UPLOAD_MB=200` `UPLOAD_DIR=/data/uploads` `LOG_LEVEL=INFO` `CLOUDFLARED_TUNNEL_TOKEN=<optional, for a stable URL>`.
+`INITDATA_MAX_AGE_S=86400` `MINI_APP_ORIGIN=<https://…>` `BOT_MODE=webhook` `TELEGRAM_WEBHOOK_SECRET=<output of make gen-webhook-secret>` `# WEBHOOK_BASE_URL=` (defaults to `MINI_APP_URL`) `MAX_UPLOAD_MB=200` `UPLOAD_DIR=/data/uploads` `LOG_LEVEL=INFO` `CLOUDFLARED_TUNNEL_TOKEN=<optional, for a stable URL>`.
 
 Makefile bodies. Variables: `COMPOSE := docker compose -f infrastructure/docker-compose.yml --project-directory .` and `RUN := $(COMPOSE) run --rm`.
 - `up`: everything except the tunnel. `up-backend`: postgres, migrate, api, bot, worker. `up-frontend`: frontend only (the `/api` proxy just errors without the api).
@@ -279,10 +280,10 @@ Makefile bodies. Variables: `COMPOSE := docker compose -f infrastructure/docker-
 - `lint-frontend`: the `lint` and `typecheck` npm scripts, plus `prettier --check`.
 - `fmt`: ruff format + `ruff check --fix` + `prettier --write`.
 - `migrate`: run the `migrate` service.
-- New targets: `migration M=<msg>` (alembic autogenerate), `lock-backend` (`uv lock` in a container), `lock-frontend` (regenerate `package-lock.json` in a container), `gen-key` (prints a Fernet key), `tunnel` (start the tunnel profile and print the URL from its logs), `e2e` (stack up with the E2E bot token).
+- New targets: `migration M=<msg>` (alembic autogenerate), `lock-backend` (`uv lock` in a container), `lock-frontend` (regenerate `package-lock.json` in a container), `gen-key` (prints a Fernet key), `gen-webhook-secret` (prints a 48-char `TELEGRAM_WEBHOOK_SECRET`), `tunnel` (optional: start the tunnel profile and print the URL from its logs), `e2e` (stack up with the E2E bot token).
 - `check` stays `lint test`. CI: `.github/workflows/ci.yml` runs `make check` on every PR.
 
-Dev HTTPS for the Mini App: `make tunnel` opens a cloudflared quick tunnel to `frontend:5173` (Vite `server.allowedHosts` includes `.trycloudflare.com`; `/api` is proxied, so there is one origin). Put the URL in `MINI_APP_URL` in `infrastructure/.env` and run `make up`. The bot sets the chat menu button to `MINI_APP_URL` at startup, so no BotFather step is needed. Quick-tunnel URLs change on every run; a named tunnel (`CLOUDFLARED_TUNNEL_TOKEN`) gives a stable one. The bot uses long polling, so it needs no inbound webhook.
+Dev HTTPS: one tunnel to the frontend (your own, pointed at `http://localhost:$FRONTEND_PORT`, or the optional `make tunnel`) serves both the Mini App and the bot webhook: Vite proxies `/api` → `api:8000` and `/tg` → `bot:8081`, so Telegram posts to `<tunnel>/tg/webhook` (the frontend gets `BOT_PROXY_TARGET`, `MINI_APP_URL`, `WEBHOOK_BASE_URL` from compose; `allowedHosts` comes from `MINI_APP_URL`). Put the URL in `MINI_APP_URL`/`MINI_APP_ORIGIN` in `infrastructure/.env` and run `make up`; at startup the bot sets the menu button and registers the webhook (with `TELEGRAM_WEBHOOK_SECRET`) at `WEBHOOK_BASE_URL` (default `MINI_APP_URL`). Re-run `make up` whenever the tunnel URL changes. `BOT_MODE=polling` needs no inbound URL. The bot's compose healthcheck probes `/tg/healthz` only in webhook mode and treats "not listening" (idle without a token, E2E) as healthy.
 
 ---
 

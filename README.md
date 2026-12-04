@@ -66,11 +66,14 @@ Frameworks, libraries and commands are chosen when each component is scaffolded,
 cp infrastructure/.env.example infrastructure/.env   # once; fill in the <...>
 make help          # list the interface
 make up            # run the whole stack
-make tunnel        # HTTPS URL for the Mini App (put it in infrastructure/.env, then make up)
+make gen-webhook-secret   # value for TELEGRAM_WEBHOOK_SECRET
+make tunnel        # optional: HTTPS URL, if you don't run your own tunnel
 make check         # lint + test + frontend build — the pre-PR gate, identical to CI
 ```
 
 Local config lives in `infrastructure/.env` (gitignored; the template is `infrastructure/.env.example`). It is optional for `make check` and CI; `make up` needs at least the Telegram token, the allowlist, and `ENCRYPTION_KEYS` (`make gen-key`). Set `FRONTEND_PORT` there if 5173 is taken.
+
+**Telegram needs HTTPS.** Point one tunnel (your own, or `make tunnel`) at `http://localhost:$FRONTEND_PORT`: it serves the Mini App and the bot webhook (`/tg/webhook`, proxied to the bot). Put its URL in `MINI_APP_URL` and `MINI_APP_ORIGIN`, then `make up`; repeat whenever the tunnel URL changes. `BOT_MODE=polling` skips the webhook.
 
 `infrastructure/` is for local development only for now; production deployment is not set up yet (the Dockerfiles keep their `prod` stages for it).
 

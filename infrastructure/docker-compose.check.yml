@@ -1,0 +1,20 @@
+# Overlay: the `make check` gate (lint, tests, frontend prod build) — and every
+# target it is made of — runs exactly as in CI, where there is no infrastructure/.env.
+#
+# The Makefile uses it WITHOUT --env-file and as a SEPARATE compose project
+# (personal-coach-check), so:
+#   - no container reads your local .env (env_file reset below), and
+#   - ${...} interpolation falls back to the compose defaults, and
+#   - its postgres has its own volume, created with the default coach/coach
+#     credentials, independent of whatever POSTGRES_* your dev volume uses.
+# `make up` / `make migrate` keep reading infrastructure/.env as before.
+
+services:
+  migrate:
+    env_file: !reset []
+  api:
+    env_file: !reset []
+  bot:
+    env_file: !reset []
+  worker:
+    env_file: !reset []

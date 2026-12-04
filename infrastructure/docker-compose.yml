@@ -12,9 +12,10 @@
 #   postgres   data; init.sql adds the coach_test database
 #   migrate    one-shot `alembic upgrade head`; api/bot/worker wait for it
 #   api        Mini App REST API (uvicorn --reload); host access via frontend /api
-#   bot        aiogram long polling
+#   bot        Telegram bot; webhook on bot:8081 (/tg/webhook, reached via the
+#              frontend's /tg proxy) or long polling (BOT_MODE=polling)
 #   worker     ticks + job-queue consumer
-#   frontend   Vite dev server; /api proxied to api:8000
+#   frontend   Vite dev server; /api proxied to api:8000, /tg to bot:8081
 #   tunnel         profile `tunnel`        cloudflared quick tunnel → frontend
 #   tunnel-named   profile `tunnel-named`  cloudflared named tunnel (CLOUDFLARED_TUNNEL_TOKEN)
 #   backend-tools / frontend-tools   profile `tools`: lockfiles, gen-key (no app image needed)
@@ -102,9 +103,34 @@ services:
   bot:
     <<: *backend
     command: ["python", "-m", "app.bot"]
+    # Webhook server on 0.0.0.0:8081 inside the network only (no host port):
+    # Telegram reaches it as <tunnel>/tg/webhook through the frontend's /tg proxy.
     depends_on:
       migrate:
         condition: service_completed_successfully
+    healthcheck:
+      # Probes /tg/healthz only when BOT_MODE=webhook (the default). Tolerant on
+      # purpose: polling mode, or a bot idling for missing config (no token,
+      # APP_ENV=e2e) serves no HTTP, so "nothing listening" counts as healthy.
+      # Unhealthy = the server is listening but answers non-200 or hangs.
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, sys, urllib.request as u
+          if os.environ.get("BOT_MODE", "webhook").strip().lower() != "webhook":
+              sys.exit(0)
+          try:
+              sys.exit(0 if u.urlopen("http://127.0.0.1:8081/tg/healthz", timeout=3).status == 200 else 1)
+          except ConnectionRefusedError:
+              sys.exit(0)
+          except OSError as e:
+              sys.exit(0 if isinstance(getattr(e, "reason", None), ConnectionRefusedError) else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
 
   worker:
     <<: *backend
@@ -124,6 +150,12 @@ services:
     <<: *host-user
     environment:
       API_PROXY_TARGET: http://api:8000
+      # Telegram webhook: Vite proxies /tg to the bot, so one tunnel to this
+      # port serves both the Mini App and <tunnel>/tg/webhook.
+      BOT_PROXY_TARGET: http://bot:8081
+      # Vite derives server.allowedHosts from these (the tunnel hostname).
+      MINI_APP_URL: ${MINI_APP_URL:-}
+      WEBHOOK_BASE_URL: ${WEBHOOK_BASE_URL:-}
       # "true" = run the app on msw mocks with a fake Telegram session (no backend).
       VITE_USE_MOCKS: ${VITE_USE_MOCKS:-false}
     volumes:
@@ -133,7 +165,7 @@ services:
       - /app/node_modules
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
-    # No depends_on: `up frontend` runs alone; /api just errors until api is up.
+    # No depends_on: `up frontend` runs alone; /api and /tg just error until api/bot are up.
 
   tunnel:
     image: cloudflare/cloudflared:2026.11.2
