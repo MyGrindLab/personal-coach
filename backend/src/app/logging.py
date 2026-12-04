@@ -115,6 +115,17 @@ def scrub_processor(_logger: WrappedLogger, _method: str, event_dict: EventDict)
     return {key: _scrub_value(value) for key, value in event_dict.items()}
 
 
+def _scrub_arg(value: object) -> object:
+    """Scrub one log-call argument; non-strings are replaced only if their text had a secret."""
+    if isinstance(value, str):
+        return scrub(value)
+    if isinstance(value, (int, float, bool)) or value is None:
+        return value
+    text = str(value)
+    cleaned = scrub(text)
+    return value if cleaned == text else cleaned
+
+
 class ScrubFilter(logging.Filter):
     """Handler filter for stdlib loggers (uvicorn, aiogram, ...): pre-renders the message and
     traceback and scrubs them, so the handler's formatter only sees clean text."""
@@ -122,12 +133,15 @@ class ScrubFilter(logging.Filter):
     _formatter = logging.Formatter()
 
     def filter(self, record: logging.LogRecord) -> bool:
-        try:
-            message = record.getMessage()
-        except Exception:  # a bad format string must not drop the record
-            message = str(record.msg)
-        record.msg = scrub(message)
-        record.args = None
+        # Scrub the format string and each argument, but keep ``args`` in place: some
+        # formatters (uvicorn's AccessFormatter) unpack ``record.args`` themselves and
+        # crash with "cannot unpack non-iterable NoneType" if it is flattened away.
+        if isinstance(record.msg, str):
+            record.msg = scrub(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(_scrub_arg(a) for a in record.args)
+        elif isinstance(record.args, dict):
+            record.args = {k: _scrub_arg(v) for k, v in record.args.items()}
         if record.exc_info and not record.exc_text:
             record.exc_text = self._formatter.formatException(record.exc_info)
         if record.exc_text:

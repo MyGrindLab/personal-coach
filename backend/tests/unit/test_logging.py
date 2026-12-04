@@ -123,3 +123,29 @@ def test_stdlib_tracebacks_are_scrubbed(capsys: pytest.CaptureFixture[str]) -> N
     assert "Exception in ASGI application" in out
     assert "RuntimeError" in out
     assert "SECRETSECRET" not in out
+
+
+def test_uvicorn_access_log_keeps_args_and_is_scrubbed() -> None:
+    """Regression: the scrub filter set ``record.args = None``, and uvicorn's AccessFormatter
+    (which unpacks ``record.args``) crashed with "cannot unpack non-iterable NoneType" on
+    every request."""
+    from uvicorn.logging import AccessFormatter
+
+    from app.logging import ScrubFilter
+
+    record = logging.LogRecord(
+        name="uvicorn.access",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg='%s - "%s %s HTTP/%s" %d',
+        args=("127.0.0.1:5000", "GET", "/api/v1/x?key=sk-proj-SECRETSECRET-abcd1234", "1.1", 200),
+        exc_info=None,
+    )
+    assert ScrubFilter().filter(record) is True
+    assert isinstance(record.args, tuple)
+
+    line = AccessFormatter(fmt='%(client_addr)s "%(request_line)s" %(status_code)s').format(record)
+    assert "GET /api/v1/x" in line
+    assert "200" in line
+    assert "sk-proj-SECRETSECRET" not in line
