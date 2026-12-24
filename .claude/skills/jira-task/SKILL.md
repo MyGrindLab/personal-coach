@@ -10,12 +10,12 @@ You turn a loose request into one Jira issue that someone can start without aski
 The request: **$ARGUMENTS**
 
 ## 1. Load the config
-Read `.claude/docs/project.md` (site, project key, project label, component, parent epic) and `.claude/docs/jira-task-format.md` (fields, labels, templates). If a Jira value you need is still `<...>`, ask for it once, write it into `project.md`, and continue. Never guess a project key or label — a wrong one files the issue under another team's project.
+Read `.claude/docs/project.md` (site, project key, project label, project code, component, parent epic) and `.claude/docs/jira-task-format.md` (fields, labels, templates). If a Jira value you need is still `<...>`, ask for it once, write it into `project.md`, and continue. Never guess a project key or label — a wrong one files the issue under another team's project.
 
 ## 2. Understand and enrich
 - Decide the **type**: an explicit `bug|story|task` in the arguments wins; otherwise infer it (wrong behavior → Bug, new user-visible behavior → Story, anything else → Task) and say which you picked.
 - **Ground it in the repo.** Find the code the issue touches (Grep/Glob, read the relevant files) so the description names real paths — `backend/api/user.go:88`, not "the user handler". For a Bug, look for the likely cause and put it under *Suspected cause*; label it a suspicion.
-- Pick the **area** and **kind** labels and the **severity** per the format doc.
+- Pick the **type** and **area** labels and the **severity** per the format doc.
 - Write acceptance criteria that are checkable. "Works correctly" is not a criterion; "Given an empty email, the form shows *Email is required* and sends no request" is.
 - Don't invent facts the request doesn't support — repro steps you didn't verify, numbers you don't have. Put an unknown under *Notes* as an open question instead.
 
@@ -30,8 +30,8 @@ Show the draft exactly as it will be filed:
 
 ```
 Type:      Bug          Priority: High          Parent: KAN-1
-Labels:    app-base, claude-created, area-backend
-Summary:   Login returns 500 on an empty email
+Labels:    app-base, bug, area-backend, claude-created
+Summary:   [ABC] Login returns 500 on an empty email
 Links:     relates to KAN-88
 --- description ---
 <full markdown>

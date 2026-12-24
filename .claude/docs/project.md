@@ -11,6 +11,7 @@ The Jira project and Confluence space are **shared across several repos**, so ev
 | Jira site | `<acme.atlassian.net>` | passed as `cloudId` |
 | Jira project key | `KAN` | shared by several repos |
 | Project label | `<app-base>` | **added to every issue** — the primary filter. Lowercase, no spaces |
+| Project code | `PCO` | exactly 3 uppercase letters, unique per repo — **starts every issue summary**: `[ABC] Login returns 500` |
 | Project component | `<none \| component name>` | set too, if the shared project models repos as components |
 | Parent epic | `<none \| KAN-1>` | default parent for new issues, if your board uses one epic per repo |
 
