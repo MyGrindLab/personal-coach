@@ -5,7 +5,7 @@ description: Audit the repo for bugs, security issues, performance problems, tec
 
 # /analyze-project — the repo → a prioritized, evidence-backed backlog
 
-You review the codebase and turn what you find into Jira issues worth picking up. The value is in **precision, not volume**: ten verified findings with file:line evidence beat fifty plausible ones. A backlog full of noise teaches people to ignore issues labeled `claude-created`.
+You review the codebase and turn what you find into Jira issues worth picking up. The value is in **precision, not volume**: ten verified findings with file:line evidence beat fifty plausible ones. A backlog full of noise teaches people to ignore the issues Claude files.
 
 Scope: **$ARGUMENTS** (empty → the whole repo; a directory like `backend` → that component; a theme like `security` → that category across the repo).
 
@@ -62,9 +62,9 @@ Then ask which to file — default offer: **all confirmed + likely at medium or 
 **Security findings:** describe the class of problem and the location; don't paste a working exploit into a shared Jira project.
 
 ## 6. File them
-For each approved finding, create the issue per the format doc: type, summary, labels (project label, `claude-created`, area, kind, **`from-analyzer`**, plus `analysis-<YYYY-MM-DD>` so one run's issues can be pulled up together), component, priority, parent, templated description with the evidence and suggested direction. Link findings that depend on each other ("blocks").
+For each approved finding, create the issue per the format doc: type, summary (starting with the `[ABC]` project code), labels (project label, type, area, `claude-created` — nothing else), component, priority, parent, templated description with the evidence and suggested direction. Link findings that depend on each other ("blocks").
 
-Finish with the list of created keys + URLs, the JQL that shows this run (`labels = analysis-<date>`), and what you dropped or skipped and why.
+Finish with the list of created keys + URLs, a JQL that shows this run (`key in (<created keys>)`), and what you dropped or skipped and why.
 
 ## Rules
 - Precision over volume. If you're unsure a finding is real, it isn't on the list.

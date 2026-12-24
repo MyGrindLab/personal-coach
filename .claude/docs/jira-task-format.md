@@ -9,9 +9,9 @@ An issue is written for **the person who picks it up cold**, possibly in a month
 | field | rule |
 |-------|------|
 | **Project** | the shared project key from `project.md` |
-| **Issue type** | `Bug` (existing behavior is wrong) · `Story` (new user-visible behavior) · `Task` (tech debt, infra, refactor, docs — no user-visible change). Use the type names the project actually has (`getJiraProjectIssueTypesMetadata`) — map, don't invent. The default Kanban (`KAN`) template often has only `Task`/`Epic`/`Subtask`: then a Bug is filed as `Task` + label `bug`, a Story as `Task` + label `story`, and the template below is used unchanged |
-| **Summary** | ≤ 80 chars, imperative for Story/Task (`Add rate limit to /login`), symptom for Bug (`Login returns 500 on empty email`). No `[project]` prefix — the label does that job |
-| **Labels** | always: the **project label** + `claude-created`. Plus one **area** label (`area-frontend` · `area-backend` · `area-infra` · `area-docs`) and one **kind** label when it applies (`security` · `performance` · `tech-debt` · `test-gap` · `ux` · `a11y`). Plus the **source** label of the skill that filed it (`from-analyzer` · `from-prod-check`). Lowercase, hyphens, no spaces |
+| **Issue type** | `Bug` (existing behavior is wrong) · `Story` (new user-visible behavior) · `Task` (tech debt, infra, refactor, docs — no user-visible change). Use the type names the project actually has (`getJiraProjectIssueTypesMetadata`) — map, don't invent. The default Kanban (`KAN`) template often has only `Task`/`Epic`/`Subtask`: then a Bug or Story is filed as `Task`, its type label (`bug` / `story`) still says what it really is, and the template below is used unchanged |
+| **Summary** | starts with the **project code** from `project.md` in brackets, then the title: `[ABC] Add rate limit to /login`. ≤ 80 chars including the code. Imperative for Story/Task, symptom for Bug (`[ABC] Login returns 500 on empty email`) |
+| **Labels** | exactly four: the **project label** + one **type** label (`bug` · `story` · `task`, matching the issue type) + one **area** label (`area-frontend` · `area-backend` · `area-infra` · `area-docs`) + **`claude-created`**, which separates Claude's issues from human-written ones. Nothing else at creation — the footer records which skill filed it. Lowercase, hyphens, no spaces |
 | **Component** | the project component from `project.md`, if one is configured |
 | **Priority** | from severity, below. Only if the project has a priority field |
 | **Parent** | the epic from `project.md`, if configured, or the one the user named |
@@ -107,7 +107,7 @@ As a <role>, I want <capability>, so that <outcome>.
 ```
 
 ## Before creating — duplicate check
-Search with the project JQL plus words from the summary — open issues **and descoped ones**:
+Search with the project JQL plus words from the summary (not the project code) — open issues **and descoped ones**:
 `project = KAN AND labels = <project-label> AND (statusCategory != Done OR status = Descope) AND text ~ "<2-4 key words>"`
 - **Match in `Descope`** → the human already declined this. Don't create, don't comment; report it as `descoped: KAN-123`. The one exception is new evidence of a **critical** problem (security, data loss, prod down) — then tell the user directly and let them decide, still without touching the issue.
 - **Clear duplicate** (open) → don't create; add a comment to the existing issue with any new evidence and report its key.
@@ -115,4 +115,4 @@ Search with the project JQL plus words from the summary — open issues **and de
 - Searching without the project label would match other repos' issues in the shared project — always include it.
 
 ## After creating
-Re-read the issue (`getJiraIssue`) and confirm the labels and parent actually landed — a field the screen doesn't accept is dropped silently. Report `KEY — summary — URL`.
+Re-read the issue (`getJiraIssue`) and confirm the summary starts with the project code and the labels and parent actually landed — a field the screen doesn't accept is dropped silently. Report `KEY — summary — URL`.

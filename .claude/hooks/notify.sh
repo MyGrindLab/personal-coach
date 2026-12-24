@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 # Desktop notification. Two callers:
 #
@@ -48,8 +47,48 @@ case "$(uname -s)" in
     # osascript takes an AppleScript string literal — escape \ and " or a
     # message containing a quote silently produces no notification at all.
     esc() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
-    osascript -e "display notification \"$(esc "$msg")\" with title \"$(esc "$title")\" sound name \"Glass\"" \
-      >/dev/null 2>&1 || printf '\a'
+    via_osascript() {
+      osascript -e "display notification \"$(esc "$msg")\" with title \"$(esc "$title")\" sound name \"Glass\"" \
+        >/dev/null 2>&1 || printf '\a'
+    }
+    # Print the folder (or .code-workspace) open in the VS Code window that owns
+    # this terminal; it can differ from the project dir, e.g. a parent folder.
+    # The git extension names its socket after sha256(<workspace storage>/vscode.git),
+    # an internal detail: if it ever changes, nothing matches and we fall back.
+    vscode_target() {
+      local id ws uri
+      id="${VSCODE_GIT_IPC_HANDLE##*/vscode-git-}"; id="${id%.sock}"
+      [ -n "$id" ] && command -v jq >/dev/null 2>&1 || return 1
+      while IFS= read -r ws; do
+        case "$(printf '%s' "${ws%/}/vscode.git" | shasum -a 256)" in
+          "$id"*)
+            uri="$(jq -r '.folder // .workspace // empty' "${ws%/}/workspace.json" 2>/dev/null)"
+            case "$uri" in file://*) ;; *) return 1 ;; esac
+            uri="${uri#file://}"
+            printf '%b' "${uri//%/\\x}"   # decode %20 etc.
+            return 0 ;;
+        esac
+      done < <(ls -td "$HOME/Library/Application Support/Code/User/workspaceStorage"/*/ 2>/dev/null)
+      return 1
+    }
+    # macOS attributes osascript banners to Script Editor, so clicking one opens
+    # that. terminal-notifier (`brew install terminal-notifier`) lets a click
+    # return to the app Claude runs in; without it, fall back to osascript.
+    app="${__CFBundleIdentifier:-}"
+    if command -v terminal-notifier >/dev/null 2>&1 && [ -n "$app" ]; then
+      if [ "$app" = "com.microsoft.VSCode" ]; then
+        # opening what a window already has open focuses that window
+        target="$(VSCODE_GIT_IPC_HANDLE="${VSCODE_GIT_IPC_HANDLE:-}" vscode_target)"
+        [ -e "$target" ] || target="${CLAUDE_PROJECT_DIR:-$PWD}"
+        click=(-execute "open -b $app $(printf '%q' "$target")")
+      else
+        click=(-activate "$app")
+      fi
+      terminal-notifier -title "$title" -message "$msg" -sound Glass "${click[@]}" \
+        >/dev/null 2>&1 || via_osascript
+    else
+      via_osascript
+    fi
     ;;
   Linux)
     if command -v notify-send >/dev/null 2>&1; then
