@@ -1,6 +1,14 @@
 .DS_Store
 *.log
 .claude/settings.local.json
+# No slash = matches at any depth: ignores infrastructure/.env (the local config),
+# keeps infrastructure/.env.example (the template) tracked.
 .env
 !.env.example
 .env.claude
+
+# Build/dependency artifacts (all produced inside containers; never committed)
+node_modules/
+dist/
+__pycache__/
+.venv/

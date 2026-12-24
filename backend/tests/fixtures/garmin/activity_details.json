@@ -1,0 +1,6 @@
+{
+  "activityId": 17001,
+  "activityTypeDTO": {"typeKey": "running"},
+  "summaryDTO": {"startTimeGMT": "2026-11-30T06:00:00.0", "duration": 1800.5, "distance": 5012.3,
+                 "averageHR": 150.0, "maxHR": 172.0, "elevationGain": 41.0, "trainingEffect": 3.1}
+}

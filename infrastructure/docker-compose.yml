@@ -1,0 +1,213 @@
+# Personal Coach — local stack (dev). Driven through the root Makefile:
+#
+#   docker compose -f infrastructure/docker-compose.yml --project-directory . <cmd>
+#
+# Because of --project-directory ., every relative path below is relative to the
+# REPO ROOT. The optional infrastructure/.env (template: infrastructure/.env.example)
+# feeds both `env_file` below and ${...} interpolation — the Makefile passes
+# `--env-file infrastructure/.env` when the file exists. Nothing here requires
+# it: `make check` and CI run without one.
+#
+# Services (each independently runnable; `up <svc>` pulls in only its deps):
+#   postgres   data; init.sql adds the coach_test database
+#   migrate    one-shot `alembic upgrade head`; api/bot/worker wait for it
+#   api        Mini App REST API (uvicorn --reload); host access via frontend /api
+#   bot        Telegram bot; webhook on bot:8081 (/tg/webhook, reached via the
+#              frontend's /tg proxy) or long polling (BOT_MODE=polling)
+#   worker     ticks + job-queue consumer
+#   frontend   Vite dev server; /api proxied to api:8000, /tg to bot:8081
+#   tunnel         profile `tunnel`        cloudflared quick tunnel → frontend
+#   tunnel-named   profile `tunnel-named`  cloudflared named tunnel (CLOUDFLARED_TUNNEL_TOKEN)
+#   backend-tools / frontend-tools   profile `tools`: lockfiles, gen-key (no app image needed)
+#
+# Overlays: docker-compose.e2e.yml (E2E). Local setup only for now — there is no
+# prod overlay yet; the Dockerfiles' `prod` stages and frontend/nginx.conf are
+# kept for when prod deployment is set up.
+
+name: personal-coach
+
+x-host-user: &host-user
+  # Dev containers run as the invoking user so files they write into the bind
+  # mounts (migrations, lockfiles) are owned by you. The Makefile exports these.
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+
+# One backend image, four roles. Only `migrate` builds it: compose stamps every
+# build with its service name as a label, so letting api/bot/worker build too
+# would give each a different image ID for the same tag and leave a dangling
+# ~400 MB image every time a different service triggers the build. api/bot/worker
+# depend on migrate, so `up <any of them>` still builds first.
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: ../infrastructure/backend/Dockerfile
+  target: dev
+
+x-backend: &backend
+  image: personal-coach-backend:dev
+  pull_policy: never   # local image only (built via migrate); never try a registry
+  <<: *host-user
+  env_file:
+    - path: ./infrastructure/.env
+      required: false
+  environment:
+    # Derived from the POSTGRES_* values unless infrastructure/.env sets DATABASE_URL explicitly.
+    DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-coach}:${POSTGRES_PASSWORD:-coach}@postgres:5432/${POSTGRES_DB:-coach}}
+    TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-coach}:${POSTGRES_PASSWORD:-coach}@postgres:5432/coach_test
+    UPLOAD_DIR: /data/uploads
+  volumes:
+    - ./backend:/app
+    - uploads:/data/uploads
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      # Local-only defaults; postgres is not published to the host. Set real
+      # values in infrastructure/.env for anything long-lived.
+      POSTGRES_USER: ${POSTGRES_USER:-coach}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coach}
+      POSTGRES_DB: ${POSTGRES_DB:-coach}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *backend
+    build: *backend-build
+    pull_policy: missing
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    command: ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/src"]
+    # Not published to the host: reach it through the frontend's /api proxy
+    # (same origin, like Telegram does), or `make sh-backend`.
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request as u; sys.exit(0 if u.urlopen('http://127.0.0.1:8000/api/v1/healthz', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  bot:
+    <<: *backend
+    command: ["python", "-m", "app.bot"]
+    # Webhook server on 0.0.0.0:8081 inside the network only (no host port):
+    # Telegram reaches it as <tunnel>/tg/webhook through the frontend's /tg proxy.
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # Probes /tg/healthz only when BOT_MODE=webhook (the default). Tolerant on
+      # purpose: polling mode, or a bot idling for missing config (no token,
+      # APP_ENV=e2e) serves no HTTP, so "nothing listening" counts as healthy.
+      # Unhealthy = the server is listening but answers non-200 or hangs.
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, sys, urllib.request as u
+          if os.environ.get("BOT_MODE", "webhook").strip().lower() != "webhook":
+              sys.exit(0)
+          try:
+              sys.exit(0 if u.urlopen("http://127.0.0.1:8081/tg/healthz", timeout=3).status == 200 else 1)
+          except ConnectionRefusedError:
+              sys.exit(0)
+          except OSError as e:
+              sys.exit(0 if isinstance(getattr(e, "reason", None), ConnectionRefusedError) else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../infrastructure/frontend/Dockerfile
+      target: dev
+      additional_contexts:
+        infra: ./infrastructure/frontend
+    image: personal-coach-frontend:dev
+    <<: *host-user
+    environment:
+      API_PROXY_TARGET: http://api:8000
+      # Telegram webhook: Vite proxies /tg to the bot, so one tunnel to this
+      # port serves both the Mini App and <tunnel>/tg/webhook.
+      BOT_PROXY_TARGET: http://bot:8081
+      # Vite derives server.allowedHosts from these (the tunnel hostname).
+      MINI_APP_URL: ${MINI_APP_URL:-}
+      WEBHOOK_BASE_URL: ${WEBHOOK_BASE_URL:-}
+      # "true" = run the app on msw mocks with a fake Telegram session (no backend).
+      VITE_USE_MOCKS: ${VITE_USE_MOCKS:-false}
+    volumes:
+      - ./frontend:/app
+      # Keep the image's node_modules (Linux binaries) instead of the host's.
+      # `make up` passes --renew-anon-volumes so it never goes stale.
+      - /app/node_modules
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    # No depends_on: `up frontend` runs alone; /api and /tg just error until api/bot are up.
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://${TUNNEL_TARGET:-frontend:5173}"]
+    depends_on: [frontend]
+
+  tunnel-named:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: [tunnel-named]
+    # The public hostname → service mapping (http://frontend:5173) is configured
+    # on the tunnel in the Cloudflare dashboard.
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARED_TUNNEL_TOKEN:-}
+    depends_on: [frontend]
+
+  backend-tools:
+    image: ghcr.io/astral-sh/uv:0.13-python3.12-trixie-slim
+    profiles: [tools]
+    <<: *host-user
+    working_dir: /app
+    environment:
+      HOME: /tmp
+      UV_CACHE_DIR: /tmp/.uv-cache
+      UV_PYTHON_DOWNLOADS: never
+    volumes:
+      - ./backend:/app
+
+  frontend-tools:
+    image: node:22-bookworm-slim
+    profiles: [tools]
+    <<: *host-user
+    working_dir: /app
+    environment:
+      HOME: /tmp
+      npm_config_update_notifier: "false"
+      npm_config_fund: "false"
+      npm_config_audit: "false"
+    volumes:
+      - ./frontend:/app
+
+volumes:
+  pgdata:
+  uploads:

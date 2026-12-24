@@ -1,0 +1,11 @@
+# BuildKit picks this up because it sits next to the Dockerfile (context is backend/).
+**/__pycache__
+**/*.pyc
+.venv
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.coverage
+htmlcov
+.env
+.env.*

@@ -1,0 +1,19 @@
+{
+  "invite_only": "This bot is invite-only. Ask the owner to add your Telegram ID: {telegram_id}.",
+  "help": "Commands:\n/today — today's plan\n/checkin — how you feel\n/sync — sync Garmin now\n/plan — your plan\n/goal — change the goal\n/profile — edit your profile\n/lang — switch language\n/clearhold — clear a training hold after a doctor's check\n/help — this list",
+  "open_mini_app": "Open the app",
+  "language_set": "Language set: English.",
+  "unknown_command": "Unknown command. /help lists what I can do.",
+  "buttons": {
+    "skip": "Skip",
+    "yes": "Yes",
+    "no": "No",
+    "accept": "Accept",
+    "change": "Change…",
+    "cancel": "Cancel"
+  },
+  "languages": {
+    "en": "English",
+    "ru": "Русский"
+  }
+}
